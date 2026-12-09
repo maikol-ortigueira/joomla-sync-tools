@@ -60,6 +60,9 @@ class PackageManager {
       // Empaquetar
       const results = await packager.packageMultiple(extensionDirs, outputDir, options);
 
+      // Copiar ZIPs de extensiones a la carpeta del package (si existe)
+      await this.copyExtensionZipsToPackage(outputDir);
+
       // Actualizar manifest del package automáticamente
       await this.updatePackageManifest(outputDir);
 
@@ -73,6 +76,103 @@ class PackageManager {
       this.logger.error(`Error fatal: ${err.message}`);
       this.logger.debug(err.stack);
       process.exit(1);
+    }
+  }
+
+  /**
+   * Busca archivos ZIP recursivamente en un directorio
+   */
+  findZipsRecursive(dir) {
+    const zips = [];
+    
+    if (!fs.existsSync(dir)) {
+      return zips;
+    }
+
+    const entries = fs.readdirSync(dir, { withFileTypes: true });
+    
+    for (const entry of entries) {
+      const fullPath = path.join(dir, entry.name);
+      
+      if (entry.isDirectory()) {
+        // Buscar recursivamente en subdirectorios
+        zips.push(...this.findZipsRecursive(fullPath));
+      } else if (entry.name.endsWith('.zip')) {
+        zips.push(fullPath);
+      }
+    }
+    
+    return zips;
+  }
+
+  /**
+   * Copia los ZIPs de las extensiones (componentes, plugins, etc.) a la carpeta del package
+   * Esto es necesario para que el package pueda incluir todas las extensiones
+   * Busca recursivamente en subcarpetas (ej: plugins/system/, plugins/webservices/)
+   */
+  async copyExtensionZipsToPackage(outputDir) {
+    try {
+      const projectConfig = this.config.projectConfig;
+      
+      // Buscar carpeta del package
+      if (!projectConfig.packages.enabled || !projectConfig.packages.srcDir) {
+        return;
+      }
+
+      const packagesDir = projectConfig.packages.srcDir;
+      if (!fs.existsSync(packagesDir)) {
+        return;
+      }
+
+      const entries = fs.readdirSync(packagesDir);
+      if (entries.length === 0) {
+        return;
+      }
+
+      // Generalmente hay una sola carpeta de package (ej: "ortfeap")
+      const packageFolder = entries.find(e => {
+        const fullPath = path.join(packagesDir, e);
+        return fs.statSync(fullPath).isDirectory();
+      });
+
+      if (!packageFolder) {
+        return;
+      }
+
+      const packageDir = path.join(packagesDir, packageFolder);
+      let copiedCount = 0;
+      
+      // Tipos de extensiones a procesar
+      const extensionTypes = ['components', 'plugins', 'modules', 'templates', 'libraries'];
+      
+      for (const type of extensionTypes) {
+        const typeDir = path.join(outputDir, type);
+        
+        // Buscar ZIPs recursivamente (incluye subcarpetas como plugins/system/, plugins/webservices/)
+        const zips = this.findZipsRecursive(typeDir);
+        
+        zips.forEach(src => {
+          const filename = path.basename(src);
+          const dest = path.join(packageDir, filename);
+          
+          try {
+            fs.copyFileSync(src, dest);
+            this.logger.debug(`  Copiado: ${filename} → ${packageFolder}/`);
+            copiedCount++;
+          } catch (err) {
+            this.logger.warn(`No se pudo copiar ${filename}: ${err.message}`);
+          }
+        });
+      }
+
+      if (copiedCount > 0) {
+        this.logger.section('ZIPs copiados al package');
+        this.logger.success(`  ✓ ${copiedCount} ZIPs copiados a ${packageFolder}/`);
+      }
+
+    } catch (err) {
+      this.logger.warn(`Error al copiar ZIPs al package: ${err.message}`);
+      // No detener la ejecución si falla la copia
     }
   }
 
