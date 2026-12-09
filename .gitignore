@@ -1,0 +1,22 @@
+# Sistema
+.env
+.DS_Store
+*.log
+node_modules/
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Backups
+.sync-backups/
+*.bak
+backup/
+
+# OS
+Thumbs.db
+.AppleDouble
+.LSOverride

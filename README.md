@@ -1,0 +1,243 @@
+# Joomla Sync Tools
+
+A professional and reusable system for synchronizing files and packaging Joomla extensions during development.
+
+**📖 Documentación disponible en:** [Español (README_ES.md)](README_ES.md)
+
+---
+
+## 🎯 Features
+
+- 🔄 **Real-time synchronization** (Watch-Sync Mode) - Automatically detects and syncs file changes
+- 📋 **Single copy mode** (Copy Mode) - One-time file synchronization
+- 🔗 **Symbolic links** (Symlinks Mode) - Create symlinks to development folders
+- 📦 **Automatic packaging** of extensions
+  - Create installable ZIP files automatically
+  - Extract versions from manifest files
+  - Compatible with Joomla 3.x, 4.x, and 5.x
+  - Automatic manifest date updates
+- 🌐 **Full support** for:
+  - Components
+  - Modules (Frontend & Backend)
+  - Templates (Frontend & Backend)
+  - Plugins (All groups)
+  - Libraries
+  - Packages
+  - Media/Assets
+- ⚙️ **Flexible configuration** - Reusable across multiple projects
+- 📊 **Colored and detailed logs**
+- 🛡️ **Robust configuration validation**
+
+---
+
+## 📋 Table of Contents
+
+- [Quick Start](#quick-start)
+- [Installation](#installation)
+- [Basic Usage](#basic-usage)
+- [Documentation](#documentation)
+- [Requirements](#requirements)
+- [License](#license)
+
+---
+
+## 🚀 Quick Start
+
+### 1. Install the system
+
+```bash
+cd /path/to/joomla-sync-tools
+npm install
+```
+
+### 2. Configure your project
+
+Copy the template to your Joomla project:
+
+```bash
+cp /path/to/joomla-sync-tools/templates/.env.project-template /your/project/.env
+```
+
+Edit `.env` in your project:
+
+```env
+JOOMLA_ROOT=/path/to/your/joomla
+PROJECT_NAME=myextension
+COMPONENTS_DIR=components/myextension
+COMPONENTS_ENABLED=true
+# ... more options
+```
+
+### 3. Run synchronization
+
+From your project directory:
+
+```bash
+npm run sync
+```
+
+The system will watch for changes and sync them in real-time.
+
+---
+
+## 📦 Installation
+
+### Requirements
+
+- **Node.js:** 14.0.0 or higher
+- **npm:** 6.0.0 or higher
+- **Operating System:** Linux, macOS, or Windows (with WSL)
+
+### Full Installation
+
+1. Clone or download the repository:
+
+```bash
+git clone https://github.com/yourusername/joomla-sync-tools.git
+cd joomla-sync-tools
+```
+
+2. Install dependencies:
+
+```bash
+npm install
+```
+
+3. Create your project configuration (see [Basic Usage](#basic-usage))
+
+---
+
+## 🔧 Basic Usage
+
+### Configuration File Structure
+
+The `.env` file contains all project-specific configuration:
+
+```env
+# Main Joomla installation path
+JOOMLA_ROOT=/path/to/joomla
+
+# Project identifier
+PROJECT_NAME=myextension
+
+# Component configuration
+COMPONENTS_DIR=components/myextension
+COMPONENTS_ENABLED=true
+
+# Module configuration  
+MODULES_DIR=modules/mymodule
+MODULES_ENABLED=true
+
+# Plugin configuration
+PLUGINS_DIR=plugins/myplugin
+PLUGINS_GROUP=content
+PLUGINS_ENABLED=true
+
+# Template configuration
+TEMPLATES_DIR=templates/mytemplate
+TEMPLATES_ENVIRONMENT=site
+TEMPLATES_ENABLED=true
+
+# Synchronization mode: watch-sync, copy, or symlinks
+SYNC_MODE=watch-sync
+
+# Log level: debug, info, warn, error
+LOG_LEVEL=info
+```
+
+### Available Commands
+
+**Start synchronization:**
+```bash
+npm run sync
+```
+
+**Package extension (creates ZIP):**
+```bash
+npm run package
+```
+
+**Switch between projects:**
+```bash
+./scripts/switch-project.sh
+```
+
+---
+
+## 📚 Documentation
+
+Detailed documentation for each feature:
+
+- **[Synchronization Guide](docs/SYNC.md)** - Complete guide to sync modes and configuration
+- **[Packaging Guide](docs/PACKAGING.md)** - How to package and version your extensions
+- **[CI/CD Integration Guide](docs/CI-CD-INTEGRATION.md)** - Automate release creation with GitHub Actions
+- **[Configuration Examples](docs/CONFIGURATION_EXAMPLES.md)** - Real-world configuration examples
+- **[VS Code Integration](docs/VS_CODE_INTEGRATION.md)** - Tips for using with VS Code
+
+---
+
+## 🔄 Sync Modes
+
+### Watch-Sync Mode (Recommended)
+Monitors your development folders and automatically syncs changes to Joomla:
+
+```bash
+SYNC_MODE=watch-sync
+npm run sync
+```
+
+### Copy Mode
+Performs a one-time copy of your files:
+
+```bash
+SYNC_MODE=copy
+npm run sync
+```
+
+### Symlinks Mode
+Creates symbolic links instead of copying files:
+
+```bash
+SYNC_MODE=symlinks
+npm run sync
+```
+
+---
+
+## 📦 Extension Packaging
+
+The packaging system creates installable ZIP files with automatic versioning:
+
+```bash
+npm run package
+```
+
+**Features:**
+- Automatic version extraction from manifest
+- Organized output by extension type (components/, plugins/system/, etc.)
+- Automatic manifest date updates
+- Support for all Joomla extension types
+
+For detailed packaging instructions, see [Packaging Guide](docs/PACKAGING.md).
+
+---
+
+## 🤝 Contributing
+
+Contributions are welcome! Please feel free to submit a Pull Request.
+
+---
+
+## 📄 License
+
+This project is licensed under the GNU General Public License v2 or later - see the [LICENSE](LICENSE) file for details.
+
+---
+
+## 💬 Support
+
+For issues, questions, or feature requests, please open an issue on GitHub.
+
+---
+
+**Made with ❤️ for Joomla developers**

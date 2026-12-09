@@ -1,0 +1,34 @@
+{
+  "name": "joomla-sync-tools",
+  "version": "1.0.0",
+  "description": "Sistema de sincronización para desarrollo de extensiones Joomla",
+  "main": "scripts/sync.js",
+  "bin": {
+    "joomla-sync": "scripts/sync.js"
+  },
+  "scripts": {
+    "sync": "node scripts/sync.js",
+    "sync:copy": "SYNC_MODE=copy node scripts/sync.js",
+    "sync:symlinks": "SYNC_MODE=symlinks node scripts/sync.js",
+    "sync:watch": "SYNC_MODE=watch-sync node scripts/sync.js",
+    "package": "node scripts/package.js",
+    "package:list": "node scripts/package-list.js",
+    "setup": "npm install && cp templates/.env.project-template .env"
+  },
+  "keywords": [
+    "joomla",
+    "sync",
+    "development",
+    "extension"
+  ],
+  "author": "Maikol Fustes",
+  "license": "GPL-2.0-or-later",
+  "dependencies": {
+    "chokidar": "^3.5.3",
+    "dotenv": "^16.0.3",
+    "xml2js": "^0.6.2"
+  },
+  "engines": {
+    "node": ">=14.0.0"
+  }
+}
