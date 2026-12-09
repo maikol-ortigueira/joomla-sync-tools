@@ -60,26 +60,38 @@ class ReleaseCreator {
   findReleaseAssets() {
     const assets = [];
     
+    console.log(`🔍 Buscando ZIPs en: ${this.releaseDir}`);
+    
+    if (!fs.existsSync(this.releaseDir)) {
+      console.error(`❌ Directorio no existe: ${this.releaseDir}`);
+      return assets;
+    }
+    
     const scanDir = (dir, basePath = '') => {
-      const files = fs.readdirSync(dir, { withFileTypes: true });
-      
-      files.forEach(file => {
-        const fullPath = path.join(dir, file.name);
-        const relativePath = path.join(basePath, file.name);
+      try {
+        const files = fs.readdirSync(dir, { withFileTypes: true });
         
-        if (file.isDirectory()) {
-          scanDir(fullPath, relativePath);
-        } else if (file.name.endsWith('.zip')) {
-          assets.push({
-            path: fullPath,
-            name: relativePath,
-            size: fs.statSync(fullPath).size
-          });
-        }
-      });
+        files.forEach(file => {
+          const fullPath = path.join(dir, file.name);
+          const relativePath = path.join(basePath, file.name);
+          
+          if (file.isDirectory()) {
+            scanDir(fullPath, relativePath);
+          } else if (file.name.endsWith('.zip')) {
+            assets.push({
+              path: fullPath,
+              name: relativePath,
+              size: fs.statSync(fullPath).size
+            });
+          }
+        });
+      } catch (err) {
+        console.error(`⚠️  Error al leer directorio ${dir}: ${err.message}`);
+      }
     };
 
     scanDir(this.releaseDir);
+    console.log(`✓ Encontrados ${assets.length} archivo(s) ZIP`);
     return assets;
   }
 

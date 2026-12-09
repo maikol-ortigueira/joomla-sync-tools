@@ -171,7 +171,7 @@ jobs:
       
       - name: Create GitHub Release
         run: |
-          node ${{ github.workspace }}/scripts/create-release.js
+          node /tmp/joomla-sync-tools/scripts/create-release.js
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
