@@ -1,0 +1,189 @@
+# ==============================================================
+# GitHub Actions CI/CD Template - Joomla Extensions Package
+# ==============================================================
+# 
+# INSTRUCCIONES:
+# 1. Configurar las variables de EXTENSIONES al inicio
+# 2. Personalizar PROJECT_NAME, OWNER, REPO
+# 3. Guardar en: .github/workflows/release.yml
+# 4. Hacer push de un tag: git tag vX.X.X && git push origin vX.X.X
+#
+# ==============================================================
+# VARIABLES DE CONFIGURACIÓN (PERSONALIZAR)
+# ==============================================================
+
+env:
+  PROJECT_NAME: "mi_proyecto"              # Nombre del proyecto
+  OWNER: "tu_usuario"                      # Propietario del repositorio
+  REPO: "mi_proyecto"                      # Nombre del repositorio
+  
+  # COMPONENTES (nombre_carpeta,nombre_en_manifest)
+  COMPONENTS: "mi_componente,com_mi_componente"
+  
+  # PLUGINS (grupo:nombre_carpeta,nombre_en_manifest|grupo:nombre_carpeta,nombre_en_manifest)
+  PLUGINS: "system:mi_plugin,plg_system_mi_plugin"
+  
+  # MODULOS (site_folder,admin_folder - dejar vacío si no tiene)
+  MODULES_SITE: ""
+  MODULES_ADMIN: ""
+  
+  # TEMPLATES (site_folder,admin_folder - dejar vacío si no tiene)
+  TEMPLATES_SITE: ""
+  TEMPLATES_ADMIN: ""
+  
+  # LIBRERIAS (nombre_carpeta - dejar vacío si no tiene)
+  LIBRARIES: ""
+  
+  # PAQUETE (nombre_carpeta,nombre_en_manifest)
+  PACKAGE: "mi_proyecto,pkg_mi_proyecto"
+
+# ==============================================================
+# WORKFLOW - NO MODIFICAR
+# ==============================================================
+
+name: Create Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  create-release:
+    runs-on: ubuntu-latest
+    
+    permissions:
+      contents: write
+      repository-projects: read
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+      
+      - name: Checkout and setup joomla-sync-tools
+        run: |
+          cd /tmp
+          git clone https://github.com/maikol-ortigueira/joomla-sync-tools.git
+          cd joomla-sync-tools
+          npm install --production
+          echo "✓ joomla-sync-tools ready"
+      
+      - name: Prepare directories
+        run: |
+          mkdir -p ${{ github.workspace }}/releases
+          mkdir -p /tmp/joomla-ci
+          echo "✓ Directories created"
+      
+      - name: Create .env configuration files
+        run: |
+          # joomla-sync-tools .env
+          cat > /tmp/joomla-sync-tools/.env << 'DOTENV'
+          PROJECT_PATH=${{ github.workspace }}
+          JOOMLA_ROOT=/tmp/joomla-ci
+          PROJECT_NAME=${{ env.PROJECT_NAME }}
+          SYNC_MODE=none
+          LOG_LEVEL=info
+          DOTENV
+          
+          # Project .env
+          cat > ${{ github.workspace }}/.env << 'DOTENV'
+          JOOMLA_ROOT=/tmp/joomla-ci
+          PROJECT_NAME=${{ env.PROJECT_NAME }}
+          COMPONENTS_DIR=components/${{ env.PROJECT_NAME }}
+          COMPONENTS_ENABLED=true
+          PLUGINS_DIR=plugins
+          PLUGINS_ENABLED=true
+          MODULES_SITE_DIR=modules/site
+          MODULES_ADMIN_DIR=modules/admin
+          MODULES_ENABLED=false
+          TEMPLATES_SITE_DIR=templates/site
+          TEMPLATES_ADMIN_DIR=templates/admin
+          TEMPLATES_ENABLED=false
+          LIBRARIES_DIR=libraries
+          LIBRARIES_ENABLED=false
+          PACKAGES_DIR=packages
+          PACKAGES_ENABLED=true
+          MEDIA_DIR=media
+          MEDIA_ENABLED=false
+          IGNORE_PATTERNS=node_modules,dist,build,.git,.env*,*.log,*.bak,package-lock.json
+          AUTO_SYNC=true
+          CREATE_BACKUPS=false
+          BACKUP_DIR=.sync-backups
+          PACKAGE_OUTPUT_DIR=${{ github.workspace }}/releases
+          DEBUG=false
+          DOTENV
+          
+          echo "✓ Configuration files created"
+      
+      - name: Verify project structure
+        run: |
+          echo "📁 Checking project structure..."
+          test -d "${{ github.workspace }}/components/${{ env.PROJECT_NAME }}" && echo "  ✓ components/${{ env.PROJECT_NAME }}/" || echo "  ✗ components/${{ env.PROJECT_NAME }}/"
+          test -d "${{ github.workspace }}/plugins" && echo "  ✓ plugins/" || echo "  ✗ plugins/"
+          test -d "${{ github.workspace }}/packages/${{ env.PROJECT_NAME }}" && echo "  ✓ packages/${{ env.PROJECT_NAME }}/" || echo "  ✗ packages/${{ env.PROJECT_NAME }}/"
+      
+      - name: Run package script
+        run: |
+          cd /tmp/joomla-sync-tools
+          npm run package 2>&1
+        env:
+          LOG_LEVEL: info
+      
+      - name: Copy generated ZIPs to packages directory
+        run: |
+          echo "📋 Copying ZIPs from releases/ to packages/${{ env.PROJECT_NAME }}/..."
+          
+          if [ -d "${{ github.workspace }}/releases/components" ]; then
+            echo "  Copying components..."
+            find ${{ github.workspace }}/releases/components -name "*.zip" -exec cp {} ${{ github.workspace }}/packages/${{ env.PROJECT_NAME }}/ \;
+          fi
+          
+          if [ -d "${{ github.workspace }}/releases/plugins" ]; then
+            echo "  Copying plugins..."
+            find ${{ github.workspace }}/releases/plugins -name "*.zip" -exec cp {} ${{ github.workspace }}/packages/${{ env.PROJECT_NAME }}/ \;
+          fi
+          
+          echo "  ✓ ZIPs copied"
+      
+      - name: Verify releases directory
+        run: |
+          echo "📁 Checking releases directory..."
+          if [ -d "${{ github.workspace }}/releases" ]; then
+            echo "✓ releases/ exists"
+            echo "📂 Contents:"
+            find ${{ github.workspace }}/releases -type f -name "*.zip" | sort | while read file; do
+              size=$(du -h "$file" | cut -f1)
+              echo "  - $(basename $(dirname $file))/$(basename $file) ($size)"
+            done
+            echo "Total ZIPs:"
+            find ${{ github.workspace }}/releases -type f -name "*.zip" | wc -l
+          else
+            echo "✗ releases/ directory not found!"
+            exit 1
+          fi
+      
+      - name: Create GitHub Release
+        run: |
+          node ${{ github.workspace }}/scripts/create-release.js
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_REF: ${{ github.ref }}
+          GITHUB_WORKSPACE: ${{ github.workspace }}
+      
+      - name: Upload release artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-logs
+          path: |
+            releases/
+            *.log
+          retention-days: 7

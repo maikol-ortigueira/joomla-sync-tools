@@ -241,3 +241,47 @@ Para problemas, preguntas o solicitudes de características, abre un issue en Gi
 ---
 
 **Hecho con ❤️ para desarrolladores de Joomla**
+
+---
+
+## 🤖 Automatización CI/CD con GitHub Actions
+
+Joomla Sync Tools incluye configuración automática para **GitHub Actions CI/CD**.
+
+Cuando hagas push de un tag, GitHub Actions:
+1. Empaqueta automáticamente todas tus extensiones
+2. Crea una release en GitHub
+3. Adjunta todos los ZIPs generados
+
+### Configuración Rápida
+
+```bash
+npm run setup:ci-cd
+```
+
+El script te hará preguntas interactivas y generará `.github/workflows/release.yml` personalizado.
+
+### Variables Centralizadas
+
+El workflow tiene todas las variables al inicio:
+
+```yaml
+env:
+  PROJECT_NAME: "mi_proyecto"
+  OWNER: "tu_usuario"
+  REPO: "mi_proyecto"
+  COMPONENTS: "componente,com_componente"
+  PLUGINS: "system:plugin,plg_system_plugin"
+  PACKAGE: "mi_proyecto,pkg_mi_proyecto"
+```
+
+Cuando añadas nuevas extensiones, solo necesitas editar estas variables.
+
+### Ver Documentación Completa
+
+- 📖 [CI-CD-SETUP.md](docs/CI-CD-SETUP.md) - Inglés
+- 📖 [CI-CD-SETUP_ES.md](docs/CI-CD-SETUP_ES.md) - Español
+- 📖 [EJEMPLO-SETUP.md](docs/EJEMPLO-SETUP.md) - Ejemplo práctico
+
+---
+

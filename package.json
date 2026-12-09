@@ -13,7 +13,8 @@
     "sync:watch": "SYNC_MODE=watch-sync node scripts/sync.js",
     "package": "node scripts/package.js",
     "package:list": "node scripts/package-list.js",
-    "setup": "npm install && cp templates/.env.project-template .env"
+    "setup": "npm install && cp templates/.env.project-template .env",
+    "setup:ci-cd": "node scripts/setup-ci-cd.js"
   },
   "keywords": [
     "joomla",
