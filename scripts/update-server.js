@@ -314,9 +314,21 @@ class UpdateServer {
 
 // Si se ejecuta directamente
 if (require.main === module) {
+  const projectRoot = path.join(__dirname, '..');
+  const configuredPort = Number.parseInt(process.env.PORT, 10);
+  const configuredHostname = process.env.UPDATE_SERVER_HOSTNAME || process.env.HOST || '0.0.0.0';
+  const configuredTokensFile = process.env.TOKENS_FILE
+    ? path.resolve(projectRoot, process.env.TOKENS_FILE)
+    : undefined;
+  const configuredUpdatesDir = process.env.UPDATES_DIR
+    ? path.resolve(projectRoot, process.env.UPDATES_DIR)
+    : undefined;
+
   const server = new UpdateServer({
-    port: process.env.PORT || 3000,
-    hostname: process.env.HOSTNAME || '0.0.0.0'
+    port: Number.isNaN(configuredPort) ? 3000 : configuredPort,
+    hostname: configuredHostname,
+    tokensFile: configuredTokensFile,
+    updatesDir: configuredUpdatesDir
   });
 
   server.start();
