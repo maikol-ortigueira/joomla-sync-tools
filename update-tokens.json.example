@@ -1,0 +1,18 @@
+{
+  "usuario1@ejemplo.com": {
+    "token": "hash_del_token_aqui_no_plaintext",
+    "created": "2026-12-09T18:00:00.000Z",
+    "expires": null,
+    "access": [
+      "miextension"
+    ]
+  },
+  "usuario2@ejemplo.com": {
+    "token": "hash_del_otro_token_aqui",
+    "created": "2026-12-09T18:00:00.000Z",
+    "expires": null,
+    "access": [
+      "*"
+    ]
+  }
+}

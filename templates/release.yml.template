@@ -169,6 +169,17 @@ jobs:
             exit 1
           fi
       
+      - name: Generate Joomla Update Feed
+        run: |
+          echo "📋 Generating Joomla update feed..."
+          cd ${{ github.workspace }}
+          node /tmp/joomla-sync-tools/scripts/generate-update-feed.js
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_REF: ${{ github.ref }}
+          GITHUB_WORKSPACE: ${{ github.workspace }}
+      
       - name: Create GitHub Release
         run: |
           node /tmp/joomla-sync-tools/scripts/create-release.js

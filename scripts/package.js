@@ -129,7 +129,7 @@ class PackageManager {
         return;
       }
 
-      // Generalmente hay una sola carpeta de package (ej: "ortfeap")
+      // Generalmente hay una sola carpeta de package (ej: "mipkg")
       const packageFolder = entries.find(e => {
         const fullPath = path.join(packagesDir, e);
         return fs.statSync(fullPath).isDirectory();
