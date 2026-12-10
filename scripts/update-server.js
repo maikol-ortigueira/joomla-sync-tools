@@ -11,10 +11,10 @@ class UpdateServer {
   constructor(options = {}) {
     this.port = options.port || 3000;
     this.hostname = options.hostname || '0.0.0.0';
+    this.logger = options.logger || console;
     this.tokensFile = options.tokensFile || path.join(__dirname, '..', 'update-tokens.json');
     this.updatesDir = options.updatesDir || path.join(__dirname, '..', 'releases', 'updates');
     this.tokens = this.loadTokens();
-    this.logger = options.logger || console;
   }
 
   /**
