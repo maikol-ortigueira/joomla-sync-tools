@@ -11,6 +11,8 @@ class UpdateFeedGenerator {
     this.token = process.env.GITHUB_TOKEN || '';
     this.ref = process.env.GITHUB_REF || '';
     this.workspaceDir = process.env.GITHUB_WORKSPACE || process.cwd();
+    this.publicBaseUrl = (process.env.PUBLIC_BASE_URL || '').replace(/\/$/, '');
+    this.extensionName = process.env.EXTENSION_DISPLAY_NAME || 'Example Extension';
   }
 
   /**
@@ -99,28 +101,28 @@ class UpdateFeedGenerator {
    */
   generateUpdateElement(release, packageName, downloadUrl) {
     const version = this.extractVersion(downloadUrl);
-    const releaseDate = new Date(release.published_at).toISOString().split('T')[0];
 
     return `    <update>
-      <name>ORTFEAP Package</name>
+      <name>${this.escapeXml(this.extensionName)}</name>
       <version>${version}</version>
-      <description>${release.body || 'Package update'}</description>
-      <element>${packageName}</element>
+      <description>${this.escapeXml(release.body || 'Package update')}</description>
+      <element>${this.escapeXml(packageName)}</element>
       <type>package</type>
       <client>site</client>
       <folder></folder>
       <downloads>
-        <downloadurl type="full" format="zip">${downloadUrl}</downloadurl>
+        <downloadurl type="full" format="zip">${this.escapeXml(downloadUrl)}</downloadurl>
       </downloads>
       <tags>
         <tag>updates</tag>
       </tags>
-      <maintainer>Maikol Fustes</maintainer>
-      <maintainerurl>https://maikol.eu</maintainerurl>
-      <category>${packageName}</category>
+      <maintainer>${this.escapeXml(process.env.EXTENSION_MAINTAINER || 'Example Maintainer')}</maintainer>
+      <maintainerurl>${this.escapeXml(process.env.EXTENSION_MAINTAINER_URL || 'https://example.com')}</maintainerurl>
+      <category>${this.escapeXml(packageName)}</category>
       <opensource>0</opensource>
       <targetplatform name="joomla" version="4"/>
       <targetplatform name="joomla" version="5"/>
+      <targetplatform name="joomla" version="6"/>
     </update>`;
   }
 
@@ -134,10 +136,12 @@ class UpdateFeedGenerator {
       const packageZip = this.findPackageZip(release, packageName);
       
       if (packageZip) {
+        const version = this.extractVersion(packageZip.name);
+        const downloadUrl = `${this.publicBaseUrl}/joomla/${encodeURIComponent(packageName)}/releases/${encodeURIComponent(version)}/${encodeURIComponent(packageZip.name)}`;
         const updateElement = this.generateUpdateElement(
           release,
           packageName,
-          packageZip.browser_download_url
+          downloadUrl
         );
         updateElements.push(updateElement);
       }
@@ -226,6 +230,10 @@ ${updateElements.join('\n')}
       errors.push('GITHUB_TOKEN no está configurado');
     }
 
+    if (!this.publicBaseUrl) {
+      errors.push('PUBLIC_BASE_URL no está configurado');
+    }
+
     if (errors.length > 0) {
       console.error('❌ Validación fallida:');
       errors.forEach(err => console.error(`   - ${err}`));
@@ -274,12 +282,21 @@ ${updateElements.join('\n')}
       console.log('\n✨ Feed de actualizaciones generado exitosamente');
       console.log(`📄 Archivo: ${feedFile}`);
       console.log(`\n📌 URL para usar en manifest:`);
-      console.log(`   https://tuservidor.com/updates/${packageName}.xml?token={token}`);
+      console.log(`   ${this.publicBaseUrl}/joomla/${packageName}/updates.xml`);
 
     } catch (err) {
       console.error('\n❌ Error fatal:', err.message);
       process.exit(1);
     }
+  }
+
+  escapeXml(value) {
+    return String(value)
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;')
+      .replaceAll("'", '&apos;');
   }
 }
 

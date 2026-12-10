@@ -27,6 +27,7 @@ A professional and reusable system for synchronizing files and packaging Joomla 
 - ⚙️ **Flexible configuration** - Reusable across multiple projects
 - 📊 **Colored and detailed logs**
 - 🛡️ **Robust configuration validation**
+- 🌐 **Joomla update server** with public feeds, protected private GitHub assets, licenses, and PostgreSQL
 
 ---
 
@@ -84,7 +85,7 @@ The system will watch for changes and sync them in real-time.
 
 ### Requirements
 
-- **Node.js:** 14.0.0 or higher
+- **Node.js:** 20.0.0 or higher
 - **npm:** 6.0.0 or higher
 - **Operating System:** Linux, macOS, or Windows (with WSL)
 
@@ -171,6 +172,7 @@ Detailed documentation for each feature:
 - **[Synchronization Guide](docs/SYNC.md)** - Complete guide to sync modes and configuration
 - **[Packaging Guide](docs/PACKAGING.md)** - How to package and version your extensions
 - **[CI/CD Integration Guide](docs/CI-CD-INTEGRATION.md)** - Automate release creation with GitHub Actions
+- **[Joomla Update Server](docs/UPDATE_SERVER.md)** - Docker deployment, feeds, licenses, and private GitHub downloads
 - **[Configuration Examples](docs/CONFIGURATION_EXAMPLES.md)** - Real-world configuration examples
 - **[VS Code Integration](docs/VS_CODE_INTEGRATION.md)** - Tips for using with VS Code
 

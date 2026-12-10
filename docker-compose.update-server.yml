@@ -1,0 +1,73 @@
+services:
+  update-server:
+    build:
+      context: .
+    image: joomla-update-server:local
+    container_name: update-server
+    restart: unless-stopped
+    init: true
+    env_file:
+      - .env.update-server
+    environment:
+      HOST: 0.0.0.0
+      PORT: 3000
+    expose:
+      - "3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - proxy
+      - update-internal
+    secrets:
+      - github-app-private-key
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+
+  migrate:
+    image: joomla-update-server:local
+    profiles:
+      - tools
+    env_file:
+      - .env.update-server
+    command: ["node", "scripts/migrate-update-server.js"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - update-internal
+    restart: "no"
+
+  postgres:
+    image: postgres:17-alpine
+    container_name: update-server-postgres
+    restart: unless-stopped
+    env_file:
+      - .env.update-server
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - update-internal
+    security_opt:
+      - no-new-privileges:true
+
+networks:
+  proxy:
+    name: proxy
+    external: true
+  update-internal:
+    internal: true
+
+secrets:
+  github-app-private-key:
+    file: ./secrets/github-app.pem

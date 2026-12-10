@@ -1,348 +1,283 @@
 #!/usr/bin/env node
 
+require('dotenv').config();
+
 const http = require('http');
-const https = require('https');
-const url = require('url');
-const path = require('path');
-const fs = require('fs');
-const crypto = require('crypto');
+const { Readable } = require('stream');
+const { pipeline } = require('stream/promises');
+const { URL } = require('url');
+const { createConfig } = require('../lib/update-server/config');
+const { HttpError, notFound } = require('../lib/update-server/errors');
+const GitHubClient = require('../lib/update-server/github-client');
+const { hashIp, parseBearerToken, safeEqualText } = require('../lib/update-server/security');
+const { UpdateService } = require('../lib/update-server/service');
+const UpdateStore = require('../lib/update-server/store');
 
 class UpdateServer {
   constructor(options = {}) {
-    this.port = options.port || 3000;
-    this.hostname = options.hostname || '0.0.0.0';
+    this.config = options.config || createConfig();
     this.logger = options.logger || console;
-    this.tokensFile = options.tokensFile || path.join(__dirname, '..', 'update-tokens.json');
-    this.updatesDir = options.updatesDir || path.join(__dirname, '..', 'releases', 'updates');
-    this.tokens = this.loadTokens();
+    this.store = options.store || new UpdateStore(this.config.databaseUrl);
+    this.githubClient = options.githubClient || new GitHubClient(this.config.github);
+    this.service = options.service || new UpdateService({
+      config: this.config,
+      store: this.store,
+      githubClient: this.githubClient
+    });
+    this.server = null;
   }
 
-  /**
-   * Carga los tokens desde archivo
-   */
-  loadTokens() {
-    if (!fs.existsSync(this.tokensFile)) {
-      this.logger.warn(`⚠️  Archivo de tokens no encontrado: ${this.tokensFile}`);
-      return {};
-    }
-
-    try {
-      const content = fs.readFileSync(this.tokensFile, 'utf8');
-      return JSON.parse(content);
-    } catch (err) {
-      this.logger.error(`Error cargando tokens: ${err.message}`);
-      return {};
-    }
-  }
-
-  /**
-   * Valida un token hasheado
-   */
-  validateToken(providedToken, hashedToken) {
-    // Usar crypto.timingSafeEqual para evitar timing attacks
-    try {
-      return crypto.timingSafeEqual(
-        Buffer.from(this.hashToken(providedToken)),
-        Buffer.from(hashedToken)
-      );
-    } catch (err) {
-      return false;
-    }
-  }
-
-  /**
-   * Genera hash de un token (simple SHA256 para almacenamiento)
-   */
-  hashToken(token) {
-    return crypto
-      .createHash('sha256')
-      .update(token)
-      .digest('hex');
-  }
-
-  /**
-   * Busca un usuario por token
-   */
-  findUserByToken(providedToken) {
-    for (const [username, userData] of Object.entries(this.tokens)) {
-      if (this.validateToken(providedToken, userData.token)) {
-        return { username, ...userData };
-      }
-    }
-    return null;
-  }
-
-  /**
-   * Verifica si un usuario tiene acceso a una extensión
-   */
-  hasAccess(user, extension) {
-    if (!user.access || user.access.length === 0) {
-      return false;
-    }
-    return user.access.includes('*') || user.access.includes(extension);
-  }
-
-  /**
-   * Log de acceso
-   */
-  logAccess(type, user, extension, ip, success = true) {
-    const timestamp = new Date().toISOString();
-    const status = success ? '✓' : '✗';
-    this.logger.log(`[${timestamp}] ${status} ${type} | User: ${user || 'anon'} | Extension: ${extension || '-'} | IP: ${ip}`);
-  }
-
-  /**
-   * Obtiene la IP del cliente
-   */
-  getClientIp(req) {
-    return req.headers['x-forwarded-for']?.split(',')[0].trim() ||
-           req.headers['x-real-ip'] ||
-           req.connection.remoteAddress ||
-           'unknown';
-  }
-
-  /**
-   * Maneja solicitud GET de feed
-   */
-  handleGetFeed(req, res, queryParams, extension) {
-    const clientIp = this.getClientIp(req);
-
-    // Validar token
-    const token = queryParams.token;
-    if (!token) {
-      this.logAccess('FEED_REQUEST', 'anon', extension, clientIp, false);
-      res.writeHead(401, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ error: 'Token requerido' }));
-      return;
-    }
-
-    const user = this.findUserByToken(token);
-    if (!user) {
-      this.logAccess('FEED_REQUEST', 'invalid', extension, clientIp, false);
-      res.writeHead(401, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ error: 'Token inválido' }));
-      return;
-    }
-
-    // Validar acceso
-    if (!this.hasAccess(user, extension)) {
-      this.logAccess('FEED_REQUEST', user.username, extension, clientIp, false);
-      res.writeHead(403, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ error: 'No tienes acceso a esta extensión' }));
-      return;
-    }
-
-    // Buscar archivo de feed
-    const feedFile = path.join(this.updatesDir, `${extension}.xml`);
-    if (!fs.existsSync(feedFile)) {
-      this.logAccess('FEED_REQUEST', user.username, extension, clientIp, false);
-      res.writeHead(404, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ error: 'Feed no encontrado' }));
-      return;
-    }
-
-    // Servir feed
-    try {
-      const feed = fs.readFileSync(feedFile, 'utf8');
-      this.logAccess('FEED_REQUEST', user.username, extension, clientIp, true);
-      res.writeHead(200, { 'Content-Type': 'application/xml' });
-      res.end(feed);
-    } catch (err) {
-      this.logAccess('FEED_REQUEST', user.username, extension, clientIp, false);
-      res.writeHead(500, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ error: 'Error leyendo feed' }));
-    }
-  }
-
-  /**
-   * Maneja solicitud de descarga
-   */
-  handleDownload(req, res, queryParams, file) {
-    const clientIp = this.getClientIp(req);
-    const extension = this.extractExtensionFromFile(file);
-
-    // Validar token
-    const token = queryParams.token;
-    if (!token) {
-      this.logAccess('DOWNLOAD', 'anon', extension, clientIp, false);
-      res.writeHead(401, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ error: 'Token requerido' }));
-      return;
-    }
-
-    const user = this.findUserByToken(token);
-    if (!user) {
-      this.logAccess('DOWNLOAD', 'invalid', extension, clientIp, false);
-      res.writeHead(401, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ error: 'Token inválido' }));
-      return;
-    }
-
-    // Validar acceso
-    if (!this.hasAccess(user, extension)) {
-      this.logAccess('DOWNLOAD', user.username, extension, clientIp, false);
-      res.writeHead(403, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ error: 'No tienes acceso a esta extensión' }));
-      return;
-    }
-
-    this.logAccess('DOWNLOAD', user.username, extension, clientIp, true);
-    
-    // Redirigir a GitHub
-    const redirectUrl = `https://github.com/${user.username}/releases/download/${queryParams.release}/${file}`;
-    res.writeHead(302, { 'Location': redirectUrl });
-    res.end();
-  }
-
-  /**
-   * Extrae el nombre de la extensión del nombre del archivo
-   */
-  extractExtensionFromFile(filename) {
-    const match = filename.match(/^(pkg|com|mod|plg_[a-z]+|tpl|lib)_([a-z0-9_]+)/i);
-    return match ? match[2] : 'unknown';
-  }
-
-  /**
-   * Maneja solicitud de health check
-   */
-  handleHealth(req, res) {
-    res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({
-      status: 'ok',
-      timestamp: new Date().toISOString(),
-      tokensLoaded: Object.keys(this.tokens).length
-    }));
-  }
-
-  /**
-   * Maneja solicitud de raíz
-   */
-  handleRoot(req, res) {
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    res.end(`
-<!DOCTYPE html>
-<html>
-<head>
-  <title>Joomla Update Server</title>
-  <style>
-    body { font-family: Arial, sans-serif; margin: 40px; }
-    h1 { color: #333; }
-    code { background: #f4f4f4; padding: 2px 6px; }
-    .endpoint { margin: 20px 0; padding: 10px; background: #f9f9f9; border-left: 4px solid #0066cc; }
-  </style>
-</head>
-<body>
-  <h1>🚀 Joomla Update Server</h1>
-  <p>Servidor de actualizaciones para extensiones Joomla alojadas en GitHub releases</p>
-  
-  <h2>Endpoints disponibles:</h2>
-  
-  <div class="endpoint">
-    <h3>GET /health</h3>
-    <p>Verificar estado del servidor</p>
-    <code>curl https://tuservidor.com/health</code>
-  </div>
-  
-  <div class="endpoint">
-    <h3>GET /updates/EXTENSION.xml?token=TOKEN</h3>
-    <p>Obtener feed de actualizaciones</p>
-    <code>curl -H "Accept: application/xml" https://tuservidor.com/updates/miextension.xml?token=tu_token_aqui</code>
-  </div>
-  
-  <div class="endpoint">
-    <h3>GET /download/FILE?token=TOKEN&release=TAG</h3>
-    <p>Descargar archivo (redirige a GitHub)</p>
-    <code>curl -L https://tuservidor.com/download/pkg_miextension.v2.4.3.zip?token=tu_token_aqui&release=v2.4.3</code>
-  </div>
-  
-  <hr>
-  <p>📖 Para más información, consulta la documentación</p>
-</body>
-</html>
-    `);
-  }
-
-  /**
-   * Maneja solicitudes erróneas
-   */
-  handle404(req, res) {
-    res.writeHead(404, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({
-      error: 'Ruta no encontrada',
-      path: req.url,
-      method: req.method
-    }));
-  }
-
-  /**
-   * Crea el servidor HTTP
-   */
   start() {
-    const server = http.createServer((req, res) => {
-      // Parsear URL
-      const parsedUrl = url.parse(req.url, true);
-      const pathname = parsedUrl.pathname;
-      const queryParams = parsedUrl.query;
+    this.server = http.createServer((request, response) => {
+      this.handle(request, response).catch((error) => {
+        this.handleError(error, request, response);
+      });
+    });
+    this.server.listen(this.config.port, this.config.host, () => {
+      this.logger.log(`Joomla update server listening on http://${this.config.host}:${this.config.port}`);
+    });
+    return this.server;
+  }
 
-      // Log de solicitud
-      this.logger.log(`→ ${req.method} ${pathname}`);
+  async stop() {
+    if (this.server) {
+      await new Promise((resolve) => this.server.close(resolve));
+    }
+    await this.store.close();
+  }
 
-      // Routing
-      if (pathname === '/' || pathname === '') {
-        this.handleRoot(req, res);
-      } else if (pathname === '/health') {
-        this.handleHealth(req, res);
-      } else if (pathname.startsWith('/updates/') && pathname.endsWith('.xml')) {
-        const extension = pathname.replace('/updates/', '').replace('.xml', '');
-        this.handleGetFeed(req, res, queryParams, extension);
-      } else if (pathname.startsWith('/download/')) {
-        const file = pathname.replace('/download/', '');
-        this.handleDownload(req, res, queryParams, file);
+  async handle(request, response) {
+    const url = new URL(request.url, 'http://localhost');
+    const parts = url.pathname.split('/').filter(Boolean);
+    this.logger.log(`${request.method} ${url.pathname}`);
+
+    if (request.method === 'GET' && url.pathname === '/health/live') {
+      return sendJson(response, 200, { status: 'ok' });
+    }
+    if (request.method === 'GET' && url.pathname === '/health/ready') {
+      await this.store.health();
+      return sendJson(response, 200, { status: 'ready' });
+    }
+
+    if ((request.method === 'GET' || request.method === 'HEAD')
+      && parts.length === 3
+      && parts[0] === 'joomla'
+      && parts[2] === 'updates.xml') {
+      const xml = await this.service.getFeed(decodeURIComponent(parts[1]));
+      response.writeHead(200, {
+        'Content-Type': 'application/xml; charset=utf-8',
+        'Cache-Control': 'public, max-age=300',
+        'X-Content-Type-Options': 'nosniff'
+      });
+      response.end(request.method === 'HEAD' ? undefined : xml);
+      return;
+    }
+
+    if ((request.method === 'GET' || request.method === 'HEAD')
+      && parts.length === 5
+      && parts[0] === 'joomla'
+      && parts[2] === 'releases') {
+      return this.handleDownload(request, response, url, parts);
+    }
+
+    if (url.pathname.startsWith('/api/v1/')) {
+      this.requireAdmin(request);
+      return this.handleAdmin(request, response, url, parts);
+    }
+
+    throw notFound();
+  }
+
+  async handleDownload(request, response, url, parts) {
+    const slug = decodeURIComponent(parts[1]);
+    const version = decodeURIComponent(parts[3]);
+    const asset = decodeURIComponent(parts[4]);
+    const key = url.searchParams.get('download_key') || '';
+    const ipHash = hashIp(this.clientIp(request), this.config.hashPepper);
+    let authorization = null;
+
+    try {
+      authorization = await this.service.authorizeDownload(slug, version, asset, key);
+      if (request.method === 'HEAD') {
+        response.writeHead(200, {
+          'Content-Type': 'application/zip',
+          'X-Content-Type-Options': 'nosniff'
+        });
+        response.end();
       } else {
-        this.handle404(req, res);
+        const result = await this.service.download(slug, version, asset, key);
+        this.copyGitHubHeaders(result.response, response);
+        response.statusCode = 200;
+        await pipeline(Readable.fromWeb(result.response.body), response);
       }
-    });
+      await this.safeRecordDownload(authorization, 'downloaded', ipHash);
+    } catch (error) {
+      await this.safeRecordDownload(authorization, 'denied', ipHash);
+      throw error;
+    }
+  }
 
-    server.listen(this.port, this.hostname, () => {
-      this.logger.log(`\n✓ Servidor iniciado en http://${this.hostname}:${this.port}\n`);
-      this.logger.log(`📋 Tokens cargados: ${Object.keys(this.tokens).length}\n`);
-    });
+  async handleAdmin(request, response, url, parts) {
+    const idempotencyKey = request.headers['idempotency-key'];
+    if (request.method === 'POST' && url.pathname === '/api/v1/extensions') {
+      const input = await readJson(request);
+      const result = await this.service.idempotent('extensions:create', idempotencyKey, input,
+        () => this.service.createOrUpdateExtension(input));
+      return sendJson(response, result.replayed ? 200 : 201, result);
+    }
+    if (request.method === 'POST' && parts.length === 5
+      && parts[0] === 'api' && parts[1] === 'v1' && parts[2] === 'extensions'
+      && parts[4] === 'releases') {
+      const input = await readJson(request);
+      const slug = decodeURIComponent(parts[3]);
+      const result = await this.service.idempotent(`releases:create:${slug}`, idempotencyKey, input,
+        () => this.service.createOrUpdateRelease(slug, input));
+      return sendJson(response, result.replayed ? 200 : 201, result);
+    }
+    if (request.method === 'POST' && url.pathname === '/api/v1/licenses') {
+      const input = await readJson(request);
+      const result = await this.service.idempotent('licenses:create', idempotencyKey, input,
+        () => this.service.createLicense(input));
+      return sendJson(response, result.replayed ? 200 : 201, result);
+    }
+    if (request.method === 'GET' && url.pathname === '/api/v1/licenses') {
+      return sendJson(response, 200, await this.service.listLicenses({
+        accountId: url.searchParams.get('accountId'),
+        extension: url.searchParams.get('extension')
+      }));
+    }
+    if (request.method === 'GET' && parts.length === 4
+      && parts[2] === 'licenses') {
+      return sendJson(response, 200, await this.service.getLicense(parts[3]));
+    }
+    if (request.method === 'PUT' && parts.length === 5
+      && parts[2] === 'licenses' && parts[4] === 'expiration') {
+      const input = await readJson(request);
+      const result = await this.service.idempotent(`licenses:expiration:${parts[3]}`, idempotencyKey, input,
+        () => this.service.setLicenseExpiration(parts[3], input.expiresAt));
+      return sendJson(response, 200, result);
+    }
+    if (request.method === 'PUT' && parts.length === 5
+      && parts[2] === 'licenses' && parts[4] === 'status') {
+      const input = await readJson(request);
+      const result = await this.service.idempotent(`licenses:status:${parts[3]}`, idempotencyKey, input,
+        () => this.service.setLicenseStatus(parts[3], input.status, input.reason));
+      return sendJson(response, 200, result);
+    }
+    if (request.method === 'POST' && parts.length === 5
+      && parts[2] === 'licenses' && parts[4] === 'rotate') {
+      const input = await readJson(request);
+      const result = await this.service.idempotent(`licenses:rotate:${parts[3]}`, idempotencyKey, input,
+        () => this.service.rotateLicense(parts[3]));
+      return sendJson(response, 200, result);
+    }
+    throw notFound();
+  }
 
-    return server;
+  requireAdmin(request) {
+    const token = parseBearerToken(request.headers.authorization);
+    if (!token || !safeEqualText(token, this.config.serviceApiToken)) {
+      const error = new Error('Invalid service credentials');
+      error.status = 401;
+      error.code = 'UNAUTHORIZED';
+      throw error;
+    }
+  }
+
+  clientIp(request) {
+    const forwarded = request.headers['x-forwarded-for'];
+    if (typeof forwarded === 'string') {
+      return forwarded.split(',')[0].trim();
+    }
+    return request.socket.remoteAddress || '';
+  }
+
+  copyGitHubHeaders(source, target) {
+    for (const header of ['content-type', 'content-length', 'etag', 'last-modified']) {
+      const value = source.headers.get(header);
+      if (value) {
+        target.setHeader(header, value);
+      }
+    }
+    target.setHeader('Content-Disposition', 'attachment');
+    target.setHeader('X-Content-Type-Options', 'nosniff');
+  }
+
+  async safeRecordDownload(authorization, outcome, ipHash) {
+    try {
+      await this.store.recordDownload({
+        licenseId: authorization && authorization.license && authorization.license.id,
+        extensionId: authorization && authorization.extension && authorization.extension.id,
+        releaseId: authorization && authorization.release && authorization.release.id,
+        outcome,
+        ipHash
+      });
+    } catch (error) {
+      this.logger.error(`Unable to record download attempt: ${error.message}`);
+    }
+  }
+
+  handleError(error, request, response) {
+    if (response.headersSent) {
+      response.destroy(error);
+      return;
+    }
+    const status = error instanceof HttpError ? error.status : (error.status || 500);
+    if (status >= 500) {
+      this.logger.error(error.stack || error.message);
+    } else {
+      this.logger.warn(error.message);
+    }
+    sendJson(response, status, {
+      error: status >= 500 ? 'INTERNAL_ERROR' : (error.code || 'REQUEST_ERROR'),
+      message: status >= 500 ? 'Unexpected server error' : error.message
+    });
   }
 }
 
-// Si se ejecuta directamente
+async function readJson(request, maxBytes = 1_048_576) {
+  let size = 0;
+  const chunks = [];
+  for await (const chunk of request) {
+    size += chunk.length;
+    if (size > maxBytes) {
+      const error = new Error('Request body is too large');
+      error.status = 413;
+      throw error;
+    }
+    chunks.push(chunk);
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+  } catch {
+    const error = new Error('Body must contain valid JSON');
+    error.status = 400;
+    throw error;
+  }
+}
+
+function sendJson(response, status, payload) {
+  const body = JSON.stringify(payload);
+  response.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Content-Length': Buffer.byteLength(body),
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff'
+  });
+  response.end(body);
+}
+
 if (require.main === module) {
-  const projectRoot = path.join(__dirname, '..');
-  const configuredPort = Number.parseInt(process.env.PORT, 10);
-  const configuredHostname = process.env.UPDATE_SERVER_HOSTNAME || process.env.HOST || '0.0.0.0';
-  const configuredTokensFile = process.env.TOKENS_FILE
-    ? path.resolve(projectRoot, process.env.TOKENS_FILE)
-    : undefined;
-  const configuredUpdatesDir = process.env.UPDATES_DIR
-    ? path.resolve(projectRoot, process.env.UPDATES_DIR)
-    : undefined;
-
-  const server = new UpdateServer({
-    port: Number.isNaN(configuredPort) ? 3000 : configuredPort,
-    hostname: configuredHostname,
-    tokensFile: configuredTokensFile,
-    updatesDir: configuredUpdatesDir
-  });
-
+  const server = new UpdateServer();
   server.start();
-
-  // Manejo de señales
-  process.on('SIGTERM', () => {
-    console.log('SIGTERM recibido, cerrando...');
+  const shutdown = async () => {
+    await server.stop();
     process.exit(0);
-  });
-
-  process.on('SIGINT', () => {
-    console.log('\nSIGINT recibido, cerrando...');
-    process.exit(0);
-  });
+  };
+  process.once('SIGTERM', shutdown);
+  process.once('SIGINT', shutdown);
 }
 
 module.exports = UpdateServer;
+module.exports.readJson = readJson;
+module.exports.sendJson = sendJson;

@@ -14,7 +14,10 @@
     "package": "node scripts/package.js",
     "package:list": "node scripts/package-list.js",
     "setup": "npm install && cp templates/.env.project-template .env",
-    "setup:ci-cd": "node scripts/setup-ci-cd.js"
+    "setup:ci-cd": "node scripts/setup-ci-cd.js",
+    "update-server": "node scripts/update-server.js",
+    "update-server:migrate": "node scripts/migrate-update-server.js",
+    "test": "node --test"
   },
   "keywords": [
     "joomla",
@@ -27,9 +30,10 @@
   "dependencies": {
     "chokidar": "^3.5.3",
     "dotenv": "^16.0.3",
+    "pg": "^8.23.1",
     "xml2js": "^0.6.2"
   },
   "engines": {
-    "node": ">=14.0.0"
+    "node": ">=20.0.0"
   }
 }

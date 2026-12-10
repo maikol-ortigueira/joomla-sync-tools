@@ -21,3 +21,7 @@ Thumbs.db
 .AppleDouble
 .LSOverride
 update-tokens.json
+data/
+secrets/
+*.pem
+backups/

@@ -1,0 +1,52 @@
+const assert = require('node:assert/strict');
+const test = require('node:test');
+const UpdateServer = require('../../scripts/update-server');
+
+test('HTTP server exposes public health and protects administrative routes', async (t) => {
+  const store = {
+    health: async () => {},
+    close: async () => {}
+  };
+  const service = {
+    getFeed: async () => '<updates></updates>\n',
+    listLicenses: async () => [],
+    close: async () => {}
+  };
+  const server = new UpdateServer({
+    config: {
+      host: '127.0.0.1',
+      port: 0,
+      serviceApiToken: 'service-token',
+      hashPepper: 'pepper',
+      databaseUrl: 'unused'
+    },
+    store,
+    githubClient: {},
+    service,
+    logger: { log() {}, warn() {}, error() {} }
+  });
+  const listener = server.start();
+  t.after(() => server.stop());
+  await new Promise((resolve) => listener.once('listening', resolve));
+  const { port } = listener.address();
+  const baseUrl = `http://127.0.0.1:${port}`;
+
+  const live = await fetch(`${baseUrl}/health/live`);
+  assert.equal(live.status, 200);
+  assert.deepEqual(await live.json(), { status: 'ok' });
+
+  const feed = await fetch(`${baseUrl}/joomla/example-extension/updates.xml`);
+  assert.equal(feed.status, 200);
+  assert.match(feed.headers.get('content-type'), /application\/xml/);
+  assert.equal(await feed.text(), '<updates></updates>\n');
+
+  const denied = await fetch(`${baseUrl}/api/v1/licenses`);
+  assert.equal(denied.status, 401);
+  assert.equal((await denied.json()).error, 'UNAUTHORIZED');
+
+  const licenses = await fetch(`${baseUrl}/api/v1/licenses`, {
+    headers: { Authorization: 'Bearer service-token' }
+  });
+  assert.equal(licenses.status, 200);
+  assert.deepEqual(await licenses.json(), []);
+});

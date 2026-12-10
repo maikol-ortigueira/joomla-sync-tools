@@ -27,6 +27,7 @@ Sistema profesional y reutilizable para sincronización de archivos y empaquetad
 - ⚙️ **Configuración flexible** - Reutilizable en múltiples proyectos
 - 📊 **Logs coloreados y detallados**
 - 🛡️ **Validación robusta** de configuración
+- 🌐 **Servidor de actualizaciones Joomla** con feeds públicos, assets privados protegidos, licencias y PostgreSQL
 
 ---
 
@@ -84,7 +85,7 @@ El sistema vigilará cambios y los sincronizará en tiempo real.
 
 ### Requisitos
 
-- **Node.js:** 14.0.0 o superior
+- **Node.js:** 20.0.0 o superior
 - **npm:** 6.0.0 o superior
 - **Sistema operativo:** Linux, macOS o Windows (con WSL)
 
@@ -171,6 +172,7 @@ Documentación detallada de cada característica:
 - **[Guía de Sincronización](docs/SYNC_ES.md)** - Guía completa de modos de sincronización y configuración
 - **[Guía de Empaquetado](docs/PACKAGING_ES.md)** - Cómo empaquetar y versionear tus extensiones
 - **[Guía de Integración CI/CD](docs/CI-CD-INTEGRATION_ES.md)** - Automatiza la creación de releases con GitHub Actions
+- **[Servidor de actualizaciones Joomla](docs/UPDATE_SERVER.md)** - Despliegue Docker, feeds, licencias y descargas privadas
 - **[Ejemplos de Configuración](docs/CONFIGURATION_EXAMPLES.md)** - Ejemplos de configuración del mundo real
 - **[Integración con VS Code](docs/VS_CODE_INTEGRATION.md)** - Consejos para usar con VS Code
 

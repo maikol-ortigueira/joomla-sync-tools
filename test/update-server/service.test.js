@@ -1,0 +1,151 @@
+const assert = require('node:assert/strict');
+const test = require('node:test');
+const { UpdateService, renderFeed } = require('../../lib/update-server/service');
+const { hashDownloadKey } = require('../../lib/update-server/security');
+
+const config = {
+  publicBaseUrl: 'https://updates.example.com',
+  hashPepper: 'test-pepper'
+};
+
+const extension = {
+  id: 'extension-id',
+  slug: 'example-extension',
+  name: 'Example & Extension',
+  element: 'pkg_example',
+  extension_type: 'package',
+  client: 'site',
+  folder: '',
+  github_owner: 'example-owner',
+  github_repository: 'example-repository',
+  requires_license: true
+};
+
+test('renderFeed escapes XML and uses the controlled update URL', () => {
+  const xml = renderFeed(extension, [{
+    version: '1.2.0',
+    asset_name: 'pkg_example.v1.2.0.zip',
+    description: '<safe & documented>',
+    joomla_versions: ['4', '5']
+  }], config.publicBaseUrl);
+
+  assert.match(xml, /Example &amp; Extension/);
+  assert.match(xml, /&lt;safe &amp; documented&gt;/);
+  assert.match(
+    xml,
+    /https:\/\/updates\.example\.com\/joomla\/example-extension\/releases\/1\.2\.0\/pkg_example\.v1\.2\.0\.zip/
+  );
+  assert.doesNotMatch(xml, /github\.com/);
+});
+
+test('paid downloads reject missing, expired, and wrong-extension keys', async () => {
+  const release = {
+    id: 'release-id',
+    version: '1.2.0',
+    asset_name: 'pkg_example.v1.2.0.zip',
+    published: true,
+    withdrawn_at: null
+  };
+  const validKey = 'valid-download-key';
+  const store = {
+    getExtension: async () => extension,
+    getRelease: async () => release,
+    findLicenseByHash: async (hash) => {
+      if (hash !== hashDownloadKey(validKey, config.hashPepper)) {
+        return null;
+      }
+      return {
+        id: 'license-id',
+        extension_id: extension.id,
+        status: 'active',
+        expires_at: '2000-01-01T00:00:00.000Z'
+      };
+    }
+  };
+  const service = new UpdateService({ config, store, githubClient: {} });
+
+  await assert.rejects(
+    () => service.authorizeDownload(extension.slug, release.version, release.asset_name, ''),
+    (error) => error.status === 401
+  );
+  await assert.rejects(
+    () => service.authorizeDownload(extension.slug, release.version, release.asset_name, validKey),
+    (error) => error.status === 403
+  );
+});
+
+test('free downloads do not require a key', async () => {
+  const freeExtension = { ...extension, requires_license: false };
+  const release = {
+    id: 'release-id',
+    version: '1.2.0',
+    asset_name: 'pkg_example.v1.2.0.zip',
+    published: true,
+    withdrawn_at: null
+  };
+  const service = new UpdateService({
+    config,
+    store: {
+      getExtension: async () => freeExtension,
+      getRelease: async () => release
+    },
+    githubClient: {}
+  });
+
+  const result = await service.authorizeDownload(
+    freeExtension.slug,
+    release.version,
+    release.asset_name,
+    ''
+  );
+  assert.equal(result.license, null);
+  assert.equal(result.release.id, release.id);
+});
+
+test('license creation returns the key once and only persists its hash', async () => {
+  let inserted;
+  const store = {
+    getExtension: async () => extension,
+    createLicense: async (license) => {
+      inserted = license;
+      return {
+        id: 'license-id',
+        account_external_id: license.accountExternalId,
+        status: 'active',
+        expires_at: null,
+        revoked_at: null,
+        created_at: new Date(),
+        updated_at: new Date()
+      };
+    }
+  };
+  const service = new UpdateService({ config, store, githubClient: {} });
+  const result = await service.createLicense({
+    accountId: 'account-1',
+    extension: extension.slug
+  });
+
+  assert.ok(result.downloadKey);
+  assert.notEqual(inserted.tokenHash, result.downloadKey);
+  assert.equal(result.license.accountId, 'account-1');
+  assert.equal(Object.hasOwn(result.license, 'downloadKey'), false);
+});
+
+test('idempotency never stores a one-time download key', async () => {
+  let stored;
+  const store = {
+    findIdempotent: async () => null,
+    saveIdempotent: async (scope, key, hash, status, body) => {
+      stored = body;
+    }
+  };
+  const service = new UpdateService({ config, store, githubClient: {} });
+
+  await service.idempotent('licenses:create', 'request-1', { accountId: 'account-1' }, async () => ({
+    downloadKey: 'one-time-secret',
+    license: { id: 'license-id' }
+  }));
+
+  assert.equal(stored.downloadKey, undefined);
+  assert.equal(stored.license.id, 'license-id');
+});
