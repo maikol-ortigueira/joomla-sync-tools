@@ -26,11 +26,27 @@ test('renderFeed escapes XML and uses the controlled update URL', () => {
     version: '1.2.0',
     asset_name: 'pkg_example.v1.2.0.zip',
     description: '<safe & documented>',
+    sha256: 'a'.repeat(64),
+    php_minimum: '8.1',
+    length_bytes: 123456,
+    stability: 'stable',
+    info_url: 'https://updates.example.com/releases/1.2.0',
+    info_url_title: 'Release 1.2.0',
     joomla_versions: ['4', '5']
   }], config.publicBaseUrl);
 
   assert.match(xml, /Example &amp; Extension/);
   assert.match(xml, /&lt;safe &amp; documented&gt;/);
+  assert.match(xml, new RegExp(`<sha256>${'a'.repeat(64)}</sha256>`));
+  assert.match(xml, /<targetplatform name="joomla" version="\(4\|5\)"\/>/);
+  assert.match(xml, /<tag>stable<\/tag>/);
+  assert.match(xml, /<php_minimum>8.1<\/php_minimum>/);
+  assert.match(xml, /<length>123456<\/length>/);
+  assert.match(
+    xml,
+    /<infourl title="Release 1\.2\.0">https:\/\/updates\.example\.com\/releases\/1\.2\.0<\/infourl>/
+  );
+  assert.doesNotMatch(xml, /<targetplatform[^>]+version="4"\/>.*<targetplatform/s);
   assert.match(
     xml,
     /https:\/\/updates\.example\.com\/joomla\/example-extension\/releases\/1\.2\.0\/pkg_example\.v1\.2\.0\.zip/

@@ -1,19 +1,31 @@
 #!/usr/bin/env node
 
+const fs = require('fs');
+const path = require('path');
+const dotenv = require('dotenv');
+
 class UpdateReleaseRegistrar {
   constructor(env = process.env, fetchImpl = fetch) {
     this.env = env;
     this.fetch = fetchImpl;
+    const envFile = path.resolve(process.cwd(), '.env');
+    const localEnv = env === process.env && fs.existsSync(envFile)
+      ? dotenv.parse(fs.readFileSync(envFile))
+      : {};
     this.serverUrl = (env.UPDATES_SERVER_URL || '').replace(/\/$/, '');
     this.serverToken = env.UPDATES_SERVER_API_TOKEN || '';
     this.extensionSlug = env.UPDATES_EXTENSION_SLUG || '';
     this.repository = env.GITHUB_REPOSITORY || '';
     this.githubToken = env.GITHUB_TOKEN || '';
     this.ref = env.GITHUB_REF || '';
-    this.joomlaVersions = (env.JOOMLA_UPDATE_VERSIONS || '4,5,6')
+    this.joomlaVersions = (env.JOOMLA_UPDATE_VERSIONS || localEnv.JOOMLA_UPDATE_VERSIONS || '4,5,6')
       .split(',')
       .map((version) => version.trim())
       .filter(Boolean);
+    this.stability = env.UPDATE_STABILITY || localEnv.UPDATE_STABILITY || 'stable';
+    this.phpMinimum = env.PHP_MINIMUM || localEnv.PHP_MINIMUM || '';
+    this.infoUrlTemplate = env.UPDATE_INFO_URL || localEnv.UPDATE_INFO_URL || '';
+    this.infoUrlTitle = env.UPDATE_INFO_URL_TITLE || localEnv.UPDATE_INFO_URL_TITLE || '';
   }
 
   validate() {
@@ -77,13 +89,25 @@ class UpdateReleaseRegistrar {
     this.validate();
     const release = await this.getRelease();
     const asset = this.selectAsset(release);
+    const version = this.getVersion();
+    const infoUrl = this.infoUrlTemplate
+      ? this.infoUrlTemplate
+        .replaceAll('{version}', version)
+        .replaceAll('{tag}', this.getTagName())
+      : null;
     const payload = {
-      version: this.getVersion(),
+      version,
       assetName: asset.name,
       assetId: asset.id,
       releaseTag: this.getTagName(),
       description: release.body || '',
       joomlaVersions: this.joomlaVersions,
+      lengthBytes: asset.size || null,
+      stability: this.stability,
+      phpMinimum: this.phpMinimum || null,
+      infoUrl,
+      infoUrlTitle: this.infoUrlTitle || null,
+      ...this.parseDigest(asset.digest),
       publishedAt: release.published_at || new Date().toISOString()
     };
     const endpoint = `${this.serverUrl}/api/v1/extensions/${encodeURIComponent(this.extensionSlug)}/releases`;
@@ -93,7 +117,7 @@ class UpdateReleaseRegistrar {
         Accept: 'application/json',
         Authorization: `Bearer ${this.serverToken}`,
         'Content-Type': 'application/json',
-        'Idempotency-Key': `${this.extensionSlug}-${this.getTagName()}`
+        'Idempotency-Key': `${this.extensionSlug}-${this.getTagName()}-${asset.id}`
       },
       body: JSON.stringify(payload)
     });
@@ -112,6 +136,21 @@ class UpdateReleaseRegistrar {
       throw new Error(`Registered version was not found in ${feedUrl}`);
     }
     return feedUrl;
+  }
+
+  parseDigest(digest) {
+    if (!digest) {
+      return {};
+    }
+    const match = /^(sha256|sha384|sha512):([a-fA-F0-9]+)$/.exec(digest);
+    if (!match) {
+      throw new Error(`Unsupported GitHub asset digest: ${digest}`);
+    }
+    const lengths = { sha256: 64, sha384: 96, sha512: 128 };
+    if (match[2].length !== lengths[match[1]]) {
+      throw new Error(`Invalid ${match[1]} GitHub asset digest`);
+    }
+    return { [match[1]]: match[2].toLowerCase() };
   }
 
   async githubRequest(url) {

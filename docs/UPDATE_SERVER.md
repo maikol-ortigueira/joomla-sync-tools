@@ -195,6 +195,12 @@ Idempotency-Key: example-extension-1.0.0
   "assetId": 123456789,
   "releaseTag": "v1.0.0",
   "description": "Initial release",
+  "sha256": "replace-with-the-64-character-package-hash",
+  "lengthBytes": 1234567,
+  "stability": "stable",
+  "phpMinimum": "8.1",
+  "infoUrl": "https://updates.example.com/releases/1.0.0",
+  "infoUrlTitle": "Example Extension 1.0.0",
   "joomlaVersions": ["4", "5", "6"]
 }
 ```
@@ -219,7 +225,20 @@ UPDATES_EXTENSION_SLUG
 
 The release creator uploads ZIPs using only their basename. The registrar derives the package name from `UPDATES_EXTENSION_SLUG` and the tag. For example, tag `v1.2.3` and slug `example-extension` require exactly one `pkg_example-extension.v1.2.3.zip` asset. For compatibility with existing releases, GitHub-renamed names such as `packages.pkg_example-extension.v1.2.3.zip` are also accepted. The registrar then calls the administrative API with an idempotency key and verifies that the generated feed contains the new version.
 
+The registrar reads GitHub's `asset.digest`, converts `sha256:<hash>` into `sha256`, and sends it to the update server. The generated feed contains `<sha256>...</sha256>`, allowing Joomla to validate the downloaded ZIP and avoid the missing-checksum warning.
+
 Set the optional GitHub Actions variable `JOOMLA_UPDATE_VERSIONS` to override compatibility, for example `4,5,6` or `5`. If it is not defined, the registrar reads the value from the process environment and finally uses `4,5,6` as its default.
+
+Additional optional variables:
+
+```text
+PHP_MINIMUM=8.1
+UPDATE_STABILITY=stable
+UPDATE_INFO_URL=https://updates.example.com/releases/{version}
+UPDATE_INFO_URL_TITLE=Release notes
+```
+
+`UPDATE_INFO_URL` supports `{version}` and `{tag}` placeholders. The generated feed includes `<length>` from GitHub's asset size and uses a single `<targetplatform>` regular expression, avoiding overwritten compatibility metadata.
 
 ### Create a license
 

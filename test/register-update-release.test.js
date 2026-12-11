@@ -19,7 +19,12 @@ test('registers the package asset and verifies the generated feed', async () => 
         published_at: '2030-01-01T00:00:00Z',
         assets: [
           { id: 10, name: 'com_example.v1.2.3.zip' },
-          { id: 20, name: 'pkg_example-extension.v1.2.3.zip' }
+          {
+            id: 20,
+            name: 'pkg_example-extension.v1.2.3.zip',
+            size: 123456,
+            digest: `sha256:${'a'.repeat(64)}`
+          }
         ]
       });
     }
@@ -51,8 +56,13 @@ test('registers the package asset and verifies the generated feed', async () => 
     requests[1].url,
     'https://updates.example.com/api/v1/extensions/example-extension/releases'
   );
-  assert.equal(requests[1].options.headers['Idempotency-Key'], 'example-extension-v1.2.3');
+  assert.equal(requests[1].options.headers['Idempotency-Key'], 'example-extension-v1.2.3-20');
   assert.equal(requests[1].options.headers.Authorization, 'Bearer service-token');
+  assert.equal(
+    JSON.parse(requests[1].options.body).sha256,
+    'a'.repeat(64)
+  );
+  assert.equal(JSON.parse(requests[1].options.body).lengthBytes, 123456);
 });
 
 test('fails instead of selecting an ambiguous asset', () => {
@@ -107,4 +117,29 @@ test('uses configured Joomla versions or the default', () => {
 
   assert.deepEqual(configured.joomlaVersions, ['4', '5']);
   assert.deepEqual(fallback.joomlaVersions, ['4', '5', '6']);
+});
+
+test('supports release metadata without requiring workflow variables', () => {
+  const registrar = new UpdateReleaseRegistrar({
+    PHP_MINIMUM: '8.1',
+    UPDATE_STABILITY: 'beta',
+    UPDATE_INFO_URL: 'https://updates.example.com/releases/{version}',
+    UPDATE_INFO_URL_TITLE: 'Release {version}'
+  }, async () => {});
+
+  assert.equal(registrar.phpMinimum, '8.1');
+  assert.equal(registrar.stability, 'beta');
+  assert.equal(registrar.infoUrlTemplate, 'https://updates.example.com/releases/{version}');
+});
+
+test('rejects unsupported or malformed GitHub digests', () => {
+  const registrar = new UpdateReleaseRegistrar({}, async () => {});
+
+  assert.deepEqual(registrar.parseDigest(null), {});
+  assert.deepEqual(
+    registrar.parseDigest(`sha256:${'b'.repeat(64)}`),
+    { sha256: 'b'.repeat(64) }
+  );
+  assert.throws(() => registrar.parseDigest('md5:invalid'), /Unsupported/);
+  assert.throws(() => registrar.parseDigest('sha256:abcd'), /Invalid/);
 });

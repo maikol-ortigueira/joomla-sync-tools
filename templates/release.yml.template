@@ -188,6 +188,10 @@ jobs:
           UPDATES_SERVER_API_TOKEN: ${{ secrets.UPDATES_SERVER_API_TOKEN }}
           UPDATES_EXTENSION_SLUG: ${{ vars.UPDATES_EXTENSION_SLUG }}
           JOOMLA_UPDATE_VERSIONS: ${{ vars.JOOMLA_UPDATE_VERSIONS }}
+          PHP_MINIMUM: ${{ vars.PHP_MINIMUM }}
+          UPDATE_STABILITY: ${{ vars.UPDATE_STABILITY }}
+          UPDATE_INFO_URL: ${{ vars.UPDATE_INFO_URL }}
+          UPDATE_INFO_URL_TITLE: ${{ vars.UPDATE_INFO_URL_TITLE }}
       
       - name: Upload release artifacts
         if: failure()

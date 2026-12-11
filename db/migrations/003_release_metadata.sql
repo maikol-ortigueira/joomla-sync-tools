@@ -1,0 +1,6 @@
+ALTER TABLE releases
+    ADD COLUMN IF NOT EXISTS length_bytes BIGINT,
+    ADD COLUMN IF NOT EXISTS stability TEXT NOT NULL DEFAULT 'stable',
+    ADD COLUMN IF NOT EXISTS php_minimum TEXT,
+    ADD COLUMN IF NOT EXISTS info_url TEXT,
+    ADD COLUMN IF NOT EXISTS info_url_title TEXT;
