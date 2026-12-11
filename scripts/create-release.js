@@ -1,19 +1,22 @@
 #!/usr/bin/env node
 
-const fs = require('fs');
-const path = require('path');
-const https = require('https');
+const fs = require("fs");
+const path = require("path");
+const https = require("https");
 
 class ReleaseCreator {
   constructor() {
-    this.owner = process.env.GITHUB_REPOSITORY?.split('/')[0] || '';
-    this.repo = process.env.GITHUB_REPOSITORY?.split('/')[1] || '';
-    this.token = process.env.GITHUB_TOKEN || '';
-    this.ref = process.env.GITHUB_REF || '';
-    this.eventName = process.env.GITHUB_EVENT_NAME || '';
+    this.owner = process.env.GITHUB_REPOSITORY?.split("/")[0] || "";
+    this.repo = process.env.GITHUB_REPOSITORY?.split("/")[1] || "";
+    this.token = process.env.GITHUB_TOKEN || "";
+    this.ref = process.env.GITHUB_REF || "";
+    this.eventName = process.env.GITHUB_EVENT_NAME || "";
     this.workspaceDir = process.env.GITHUB_WORKSPACE || process.cwd();
-    
-    this.releaseDir = path.join(this.workspaceDir, 'releases');
+
+    this.releaseDir = path.join(
+      process.env.PROJECT_WORKSPACE || this.workspaceDir,
+      "releases",
+    );
   }
 
   /**
@@ -23,14 +26,16 @@ class ReleaseCreator {
     const errors = [];
 
     if (!this.owner || !this.repo) {
-      errors.push('GITHUB_REPOSITORY no está configurado. Formato esperado: owner/repo');
+      errors.push(
+        "GITHUB_REPOSITORY no está configurado. Formato esperado: owner/repo",
+      );
     }
 
     if (!this.token) {
-      errors.push('GITHUB_TOKEN no está configurado');
+      errors.push("GITHUB_TOKEN no está configurado");
     }
 
-    if (!this.ref.startsWith('refs/tags/')) {
+    if (!this.ref.startsWith("refs/tags/")) {
       errors.push(`Se esperaba un tag, pero se recibió: ${this.ref}`);
     }
 
@@ -39,8 +44,8 @@ class ReleaseCreator {
     }
 
     if (errors.length > 0) {
-      console.error('❌ Validación fallida:');
-      errors.forEach(err => console.error(`   - ${err}`));
+      console.error("❌ Validación fallida:");
+      errors.forEach((err) => console.error(`   - ${err}`));
       return false;
     }
 
@@ -51,7 +56,7 @@ class ReleaseCreator {
    * Extrae el nombre de tag de la referencia
    */
   getTagName() {
-    return this.ref.replace('refs/tags/', '');
+    return this.ref.replace("refs/tags/", "");
   }
 
   /**
@@ -59,29 +64,29 @@ class ReleaseCreator {
    */
   findReleaseAssets() {
     const assets = [];
-    
+
     console.log(`🔍 Buscando ZIPs en: ${this.releaseDir}`);
-    
+
     if (!fs.existsSync(this.releaseDir)) {
       console.error(`❌ Directorio no existe: ${this.releaseDir}`);
       return assets;
     }
-    
-    const scanDir = (dir, basePath = '') => {
+
+    const scanDir = (dir, basePath = "") => {
       try {
         const files = fs.readdirSync(dir, { withFileTypes: true });
-        
-        files.forEach(file => {
+
+        files.forEach((file) => {
           const fullPath = path.join(dir, file.name);
           const relativePath = path.join(basePath, file.name);
-          
+
           if (file.isDirectory()) {
             scanDir(fullPath, relativePath);
-          } else if (file.name.endsWith('.zip')) {
+          } else if (file.name.endsWith(".zip")) {
             assets.push({
               path: fullPath,
               name: relativePath,
-              size: fs.statSync(fullPath).size
+              size: fs.statSync(fullPath).size,
             });
           }
         });
@@ -100,48 +105,50 @@ class ReleaseCreator {
    */
   async generateReleaseNotes() {
     const tag = this.getTagName();
-    const version = tag.replace(/^v/, '');
-    
+    const version = tag.replace(/^v/, "");
+
     const assets = this.findReleaseAssets();
     const extensionInfo = this.parseExtensionInfo(assets);
 
     const notes = [
       `# Release ${tag}`,
-      '',
-      `Released on ${new Date().toISOString().split('T')[0]}`,
-      '',
-      '## Included Extensions',
-      ''
+      "",
+      `Released on ${new Date().toISOString().split("T")[0]}`,
+      "",
+      "## Included Extensions",
+      "",
     ];
 
-    extensionInfo.forEach(ext => {
+    extensionInfo.forEach((ext) => {
       notes.push(`- **${ext.name}** (${ext.type}) v${ext.version}`);
     });
 
     if (assets.length > 0) {
-      notes.push('');
-      notes.push('## Available Downloads');
-      notes.push('');
-      
+      notes.push("");
+      notes.push("## Available Downloads");
+      notes.push("");
+
       const byType = {};
-      assets.forEach(asset => {
+      assets.forEach((asset) => {
         const type = this.getExtensionType(asset.name);
         if (!byType[type]) byType[type] = [];
         byType[type].push(asset);
       });
 
-      Object.keys(byType).sort().forEach(type => {
-        notes.push(`### ${this.formatTypeName(type)}`);
-        notes.push('');
-        byType[type].forEach(asset => {
-          const sizeKb = (asset.size / 1024).toFixed(2);
-          notes.push(`- ${asset.name} (${sizeKb} KB)`);
+      Object.keys(byType)
+        .sort()
+        .forEach((type) => {
+          notes.push(`### ${this.formatTypeName(type)}`);
+          notes.push("");
+          byType[type].forEach((asset) => {
+            const sizeKb = (asset.size / 1024).toFixed(2);
+            notes.push(`- ${asset.name} (${sizeKb} KB)`);
+          });
+          notes.push("");
         });
-        notes.push('');
-      });
     }
 
-    return notes.join('\n');
+    return notes.join("\n");
   }
 
   /**
@@ -151,23 +158,25 @@ class ReleaseCreator {
     const extensions = [];
     const seen = {};
 
-    assets.forEach(asset => {
+    assets.forEach((asset) => {
       const filename = asset.name;
-      
+
       // Patrón: com_name.vX.X.X.zip, mod_name.vX.X.X.zip, plg_type_name.vX.X.X.zip
-      const match = filename.match(/^(components|modules|plugins)\/([a-z]+(?:_[a-z]+)*(?:_[a-z]+)?)\.(v[\d.]+)\.zip$/i);
-      
+      const match = filename.match(
+        /^(components|modules|plugins)\/([a-z]+(?:_[a-z]+)*(?:_[a-z]+)?)\.(v[\d.]+)\.zip$/i,
+      );
+
       if (match) {
         const [, folder, name, version] = match;
-        const type = folder.replace(/s$/, ''); // Remover la 's' final
+        const type = folder.replace(/s$/, ""); // Remover la 's' final
         const id = `${name}-${type}`;
-        
+
         if (!seen[id]) {
           extensions.push({
             name: this.formatExtensionName(name),
             type: type,
-            version: version.replace('v', ''),
-            folder: folder
+            version: version.replace("v", ""),
+            folder: folder,
           });
           seen[id] = true;
         }
@@ -181,13 +190,13 @@ class ReleaseCreator {
    * Obtiene el tipo de extensión del nombre de archivo
    */
   getExtensionType(filename) {
-    if (filename.startsWith('components/')) return 'components';
-    if (filename.startsWith('modules/')) return 'modules';
-    if (filename.startsWith('plugins/')) return 'plugins';
-    if (filename.startsWith('packages/')) return 'packages';
-    if (filename.startsWith('libraries/')) return 'libraries';
-    if (filename.startsWith('templates/')) return 'templates';
-    return 'other';
+    if (filename.startsWith("components/")) return "components";
+    if (filename.startsWith("modules/")) return "modules";
+    if (filename.startsWith("plugins/")) return "plugins";
+    if (filename.startsWith("packages/")) return "packages";
+    if (filename.startsWith("libraries/")) return "libraries";
+    if (filename.startsWith("templates/")) return "templates";
+    return "other";
   }
 
   /**
@@ -195,13 +204,13 @@ class ReleaseCreator {
    */
   formatTypeName(type) {
     const names = {
-      'components': 'Components',
-      'modules': 'Modules',
-      'plugins': 'Plugins',
-      'packages': 'Packages',
-      'libraries': 'Libraries',
-      'templates': 'Templates',
-      'other': 'Other'
+      components: "Components",
+      modules: "Modules",
+      plugins: "Plugins",
+      packages: "Packages",
+      libraries: "Libraries",
+      templates: "Templates",
+      other: "Other",
     };
     return names[type] || type;
   }
@@ -210,9 +219,10 @@ class ReleaseCreator {
    * Formatea el nombre de una extensión
    */
   formatExtensionName(name) {
-    return name.split('_')
-      .map(word => word.charAt(0).toUpperCase() + word.slice(1))
-      .join(' ');
+    return name
+      .split("_")
+      .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+      .join(" ");
   }
 
   /**
@@ -221,31 +231,31 @@ class ReleaseCreator {
   makeGitHubRequest(method, path, body = null) {
     return new Promise((resolve, reject) => {
       const options = {
-        hostname: 'api.github.com',
+        hostname: "api.github.com",
         port: 443,
         path: path,
         method: method,
         headers: {
-          'Authorization': `token ${this.token}`,
-          'Accept': 'application/vnd.github.v3+json',
-          'User-Agent': 'joomla-sync-tools',
-          'Content-Type': 'application/json'
-        }
+          Authorization: `token ${this.token}`,
+          Accept: "application/vnd.github.v3+json",
+          "User-Agent": "joomla-sync-tools",
+          "Content-Type": "application/json",
+        },
       };
 
       const req = https.request(options, (res) => {
-        let data = '';
+        let data = "";
 
-        res.on('data', (chunk) => {
+        res.on("data", (chunk) => {
           data += chunk;
         });
 
-        res.on('end', () => {
+        res.on("end", () => {
           if (res.statusCode >= 200 && res.statusCode < 300) {
             try {
               resolve({
                 status: res.statusCode,
-                data: data ? JSON.parse(data) : null
+                data: data ? JSON.parse(data) : null,
               });
             } catch (err) {
               reject(new Error(`Error parsing response: ${err.message}`));
@@ -256,7 +266,7 @@ class ReleaseCreator {
         });
       });
 
-      req.on('error', reject);
+      req.on("error", reject);
 
       if (body) {
         req.write(JSON.stringify(body));
@@ -277,14 +287,14 @@ class ReleaseCreator {
       name: tag,
       body: body,
       draft: false,
-      prerelease: false
+      prerelease: false,
     };
 
     try {
       const response = await this.makeGitHubRequest(
-        'POST',
+        "POST",
         `/repos/${this.owner}/${this.repo}/releases`,
-        payload
+        payload,
       );
 
       console.log(`✅ Release creada exitosamente. ID: ${response.data.id}`);
@@ -302,30 +312,30 @@ class ReleaseCreator {
     console.log(`  ⬆️  Adjuntando: ${assetName}`);
 
     const fileContent = fs.readFileSync(assetPath);
-    
+
     return new Promise((resolve, reject) => {
       const options = {
-        hostname: 'uploads.github.com',
+        hostname: "uploads.github.com",
         port: 443,
         path: `/repos/${this.owner}/${this.repo}/releases/${releaseId}/assets?name=${encodeURIComponent(assetName)}`,
-        method: 'POST',
+        method: "POST",
         headers: {
-          'Authorization': `token ${this.token}`,
-          'Accept': 'application/vnd.github.v3+json',
-          'User-Agent': 'joomla-sync-tools',
-          'Content-Type': 'application/zip',
-          'Content-Length': fileContent.length
-        }
+          Authorization: `token ${this.token}`,
+          Accept: "application/vnd.github.v3+json",
+          "User-Agent": "joomla-sync-tools",
+          "Content-Type": "application/zip",
+          "Content-Length": fileContent.length,
+        },
       };
 
       const req = https.request(options, (res) => {
-        let data = '';
+        let data = "";
 
-        res.on('data', (chunk) => {
+        res.on("data", (chunk) => {
           data += chunk;
         });
 
-        res.on('end', () => {
+        res.on("end", () => {
           if (res.statusCode >= 200 && res.statusCode < 300) {
             try {
               resolve(JSON.parse(data));
@@ -338,7 +348,7 @@ class ReleaseCreator {
         });
       });
 
-      req.on('error', reject);
+      req.on("error", reject);
       req.write(fileContent);
       req.end();
     });
@@ -352,7 +362,11 @@ class ReleaseCreator {
 
     for (const asset of assets) {
       try {
-        await this.uploadAsset(releaseId, asset.path, path.basename(asset.name));
+        await this.uploadAsset(
+          releaseId,
+          asset.path,
+          path.basename(asset.name),
+        );
       } catch (err) {
         console.error(`❌ Error adjuntando ${asset.name}: ${err.message}`);
         throw err;
@@ -366,7 +380,7 @@ class ReleaseCreator {
    * Ejecuta el proceso completo
    */
   async run() {
-    console.log('🚀 Iniciando creación de release en GitHub...\n');
+    console.log("🚀 Iniciando creación de release en GitHub...\n");
 
     if (!this.validate()) {
       process.exit(1);
@@ -377,16 +391,16 @@ class ReleaseCreator {
       const assets = this.findReleaseAssets();
 
       if (assets.length === 0) {
-        console.warn('⚠️  No se encontraron archivos ZIP para adjuntar');
+        console.warn("⚠️  No se encontraron archivos ZIP para adjuntar");
       } else {
         console.log(`📂 ${assets.length} archivo(s) encontrado(s):`);
-        assets.forEach(asset => {
+        assets.forEach((asset) => {
           console.log(`   - ${asset.name}`);
         });
       }
 
       const body = await this.generateReleaseNotes();
-      console.log('\n📄 Notas de release generadas\n');
+      console.log("\n📄 Notas de release generadas\n");
 
       const release = await this.createRelease(tag, body);
 
@@ -394,11 +408,10 @@ class ReleaseCreator {
         await this.uploadAssets(release.id, assets);
       }
 
-      console.log('\n✨ ¡Release completada exitosamente!');
+      console.log("\n✨ ¡Release completada exitosamente!");
       console.log(`📌 URL: ${release.html_url}`);
-
     } catch (err) {
-      console.error('\n❌ Error fatal:', err.message);
+      console.error("\n❌ Error fatal:", err.message);
       process.exit(1);
     }
   }
@@ -407,8 +420,8 @@ class ReleaseCreator {
 // Ejecutar si se llama como script
 if (require.main === module) {
   const creator = new ReleaseCreator();
-  creator.run().catch(err => {
-    console.error('Error no capturado:', err);
+  creator.run().catch((err) => {
+    console.error("Error no capturado:", err);
     process.exit(1);
   });
 }
