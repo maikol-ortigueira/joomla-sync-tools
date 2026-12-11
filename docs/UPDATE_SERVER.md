@@ -146,6 +146,8 @@ HEAD /joomla/{extension}/releases/{version}/{asset}?download_key=...
 
 Release assets are fetched server-side from GitHub and streamed to Joomla.
 
+Download responses include a `Content-Disposition` header with the registered ZIP filename. This prevents Joomla from deriving a temporary filename from the query string containing `download_key`.
+
 ## Administrative API
 
 Every administrative request requires:

@@ -99,14 +99,16 @@ class UpdateServer {
     try {
       authorization = await this.service.authorizeDownload(slug, version, asset, key);
       if (request.method === 'HEAD') {
+        const disposition = this.contentDisposition(asset);
         response.writeHead(200, {
           'Content-Type': 'application/zip',
+          'Content-Disposition': disposition,
           'X-Content-Type-Options': 'nosniff'
         });
         response.end();
       } else {
         const result = await this.service.download(slug, version, asset, key);
-        this.copyGitHubHeaders(result.response, response);
+        this.copyGitHubHeaders(result.response, response, asset);
         response.statusCode = 200;
         await pipeline(Readable.fromWeb(result.response.body), response);
       }
@@ -192,15 +194,23 @@ class UpdateServer {
     return request.socket.remoteAddress || '';
   }
 
-  copyGitHubHeaders(source, target) {
+  copyGitHubHeaders(source, target, assetName) {
     for (const header of ['content-type', 'content-length', 'etag', 'last-modified']) {
       const value = source.headers.get(header);
       if (value) {
         target.setHeader(header, value);
       }
     }
-    target.setHeader('Content-Disposition', 'attachment');
+    target.setHeader('Content-Disposition', this.contentDisposition(assetName));
     target.setHeader('X-Content-Type-Options', 'nosniff');
+  }
+
+  contentDisposition(assetName) {
+    const safeName = String(assetName)
+      .split('/')
+      .pop()
+      .replace(/[\r\n"]/g, '_');
+    return `attachment; filename="${safeName}"`;
   }
 
   async safeRecordDownload(authorization, outcome, ipHash) {
