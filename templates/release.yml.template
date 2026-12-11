@@ -187,7 +187,6 @@ jobs:
           UPDATES_SERVER_URL: ${{ vars.UPDATES_SERVER_URL }}
           UPDATES_SERVER_API_TOKEN: ${{ secrets.UPDATES_SERVER_API_TOKEN }}
           UPDATES_EXTENSION_SLUG: ${{ vars.UPDATES_EXTENSION_SLUG }}
-          UPDATE_ASSET_NAME: ${{ vars.UPDATE_ASSET_NAME }}
           JOOMLA_UPDATE_VERSIONS: ${{ vars.JOOMLA_UPDATE_VERSIONS }}
       
       - name: Upload release artifacts

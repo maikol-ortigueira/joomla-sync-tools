@@ -19,7 +19,7 @@ test('registers the package asset and verifies the generated feed', async () => 
         published_at: '2030-01-01T00:00:00Z',
         assets: [
           { id: 10, name: 'com_example.v1.2.3.zip' },
-          { id: 20, name: 'pkg_example.v1.2.3.zip' }
+          { id: 20, name: 'pkg_example-extension.v1.2.3.zip' }
         ]
       });
     }
@@ -57,30 +57,41 @@ test('registers the package asset and verifies the generated feed', async () => 
 
 test('fails instead of selecting an ambiguous asset', () => {
   const registrar = new UpdateReleaseRegistrar({
-    GITHUB_REF: 'refs/tags/v1.2.3'
+    GITHUB_REF: 'refs/tags/v1.2.3',
+    UPDATES_EXTENSION_SLUG: 'example-extension'
   }, async () => {});
 
   assert.throws(
     () => registrar.selectAsset({
       assets: [
-        { id: 10, name: 'pkg_one.v1.2.3.zip' },
-        { id: 20, name: 'pkg_two.v1.2.3.zip' }
+        { id: 10, name: 'pkg_example-extension.v1.2.3.zip' },
+        { id: 20, name: 'packages/pkg_example-extension.v1.2.3.zip' }
       ]
     }),
-    /Set UPDATE_ASSET_NAME/
+    /found 2/
   );
 });
 
-test('can select an explicitly configured asset', () => {
+test('selects the package from the slug and tag', () => {
   const registrar = new UpdateReleaseRegistrar({
     GITHUB_REF: 'refs/tags/v1.2.3',
-    UPDATE_ASSET_NAME: 'pkg_two.v1.2.3.zip'
+    UPDATES_EXTENSION_SLUG: 'example-extension'
   }, async () => {});
 
   assert.equal(registrar.selectAsset({
     assets: [
       { id: 10, name: 'pkg_one.v1.2.3.zip' },
-      { id: 20, name: 'packages/pkg_two.v1.2.3.zip' }
+      { id: 20, name: 'packages/pkg_example-extension.v1.2.3.zip' }
     ]
   }).id, 20);
+});
+
+test('uses configured Joomla versions or the default', () => {
+  const configured = new UpdateReleaseRegistrar({
+    JOOMLA_UPDATE_VERSIONS: '4, 5'
+  }, async () => {});
+  const fallback = new UpdateReleaseRegistrar({}, async () => {});
+
+  assert.deepEqual(configured.joomlaVersions, ['4', '5']);
+  assert.deepEqual(fallback.joomlaVersions, ['4', '5', '6']);
 });

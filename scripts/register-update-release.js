@@ -10,7 +10,6 @@ class UpdateReleaseRegistrar {
     this.repository = env.GITHUB_REPOSITORY || '';
     this.githubToken = env.GITHUB_TOKEN || '';
     this.ref = env.GITHUB_REF || '';
-    this.assetName = env.UPDATE_ASSET_NAME || '';
     this.joomlaVersions = (env.JOOMLA_UPDATE_VERSIONS || '4,5,6')
       .split(',')
       .map((version) => version.trim())
@@ -57,25 +56,14 @@ class UpdateReleaseRegistrar {
 
   selectAsset(release) {
     const assets = release.assets || [];
-    if (this.assetName) {
-      const configured = this.assetName.replace(/\\/g, '/');
-      const configuredMatches = assets.filter((asset) =>
-        asset.name === configured || asset.name.split('/').pop() === configured.split('/').pop()
-      );
-      if (configuredMatches.length !== 1) {
-        throw new Error(`UPDATE_ASSET_NAME matched ${configuredMatches.length} release assets`);
-      }
-      return configuredMatches[0];
-    }
-
     const version = this.getVersion();
+    const expectedName = `pkg_${this.extensionSlug}.v${version}.zip`;
     const versionedPackages = assets.filter((asset) =>
-      asset.name.split('/').pop().startsWith('pkg_')
-      && asset.name.endsWith(`.v${version}.zip`)
+      asset.name.split('/').pop() === expectedName
     );
     if (versionedPackages.length !== 1) {
       throw new Error(
-        `Expected exactly one pkg_ asset for v${version}; found ${versionedPackages.length}. Set UPDATE_ASSET_NAME.`
+        `Expected exactly one ${expectedName} asset; found ${versionedPackages.length}`
       );
     }
     return versionedPackages[0];
