@@ -33,19 +33,6 @@ class PackageManager {
 
       this.logger.info(`Directorio de salida: ${outputDir}`);
 
-      // Recopilar extensiones a empaquetar
-      const extensionDirs = this.collectExtensionDirs();
-      
-      if (extensionDirs.length === 0) {
-        this.logger.warn('No se encontraron extensiones para empaquetar');
-        return;
-      }
-
-      this.logger.info(`Extensiones encontradas: ${extensionDirs.length}`);
-      extensionDirs.forEach(dir => {
-        this.logger.debug(`  - ${path.relative(this.config.projectPath, dir)}`);
-      });
-
       // Crear empaquetador
       const packager = new Packager(this.logger);
 
@@ -57,19 +44,63 @@ class PackageManager {
         organizeByType: true  // Organizar por tipo de extensión
       };
 
-      // Empaquetar
-      const results = await packager.packageMultiple(extensionDirs, outputDir, options);
+      // ============================================================
+      // FASE 1: Recopilar y empaquetar EXTENSIONES (sin paquetes)
+      // ============================================================
+      const extensionDirs = this.collectExtensionDirs();
+      
+      let extensionResults = [];
+      if (extensionDirs.length > 0) {
+        this.logger.section('FASE 1: Empaquetando Extensiones');
+        this.logger.info(`Extensiones encontradas: ${extensionDirs.length}`);
+        extensionDirs.forEach(dir => {
+          this.logger.debug(`  - ${path.relative(this.config.projectPath, dir)}`);
+        });
 
-      // Copiar ZIPs de extensiones a la carpeta del package (si existe)
+        // Empaquetar extensiones
+        extensionResults = await packager.packageMultiple(extensionDirs, outputDir, options);
+      } else {
+        this.logger.warn('No se encontraron extensiones para empaquetar');
+      }
+
+      // ============================================================
+      // FASE 2: Copiar ZIPs de extensiones a la carpeta del package
+      // ============================================================
+      this.logger.section('FASE 2: Copiando ZIPs al package');
       await this.copyExtensionZipsToPackage(outputDir);
 
-      // Actualizar manifest del package automáticamente
+      // ============================================================
+      // FASE 3: Recopilar y empaquetar PAQUETES
+      // ============================================================
+      const packageDirs = this.collectPackageDirs();
+      
+      let packageResults = [];
+      if (packageDirs.length > 0) {
+        this.logger.section('FASE 3: Empaquetando Packages');
+        this.logger.info(`Packages encontrados: ${packageDirs.length}`);
+        packageDirs.forEach(dir => {
+          this.logger.debug(`  - ${path.relative(this.config.projectPath, dir)}`);
+        });
+
+        // Empaquetar packages (que ya tienen los ZIPs de extensiones dentro)
+        packageResults = await packager.packageMultiple(packageDirs, outputDir, options);
+      } else {
+        this.logger.warn('No se encontraron packages para empaquetar');
+      }
+
+      // ============================================================
+      // FASE 4: Actualizar manifest del package automáticamente
+      // ============================================================
+      this.logger.section('FASE 4: Actualizando manifests');
       await this.updatePackageManifest(outputDir);
 
-      // Resumen
-      this.printSummary(results, outputDir);
+      // ============================================================
+      // Resumen final
+      // ============================================================
+      const allResults = [...extensionResults, ...packageResults];
+      this.printSummary(allResults, outputDir);
 
-      const hasErrors = results.some(r => !r.success);
+      const hasErrors = allResults.some(r => !r.success);
       process.exit(hasErrors ? 1 : 0);
 
     } catch (err) {
@@ -193,7 +224,7 @@ class PackageManager {
   }
 
   /**
-   * Recopila todos los directorios de extensiones configurados
+   * Recopila todos los directorios de extensiones configurados (SIN paquetes)
    */
   collectExtensionDirs() {
     const dirs = [];
@@ -276,6 +307,19 @@ class PackageManager {
         }
       });
     }
+
+    // NOTE: Paquetes NO se incluyen aquí - se empaquetan en FASE 3
+
+    return dirs;
+  }
+
+  /**
+   * Recopila SOLO los directorios de paquetes configurados
+   * Se ejecuta después de empaquetar las extensiones
+   */
+  collectPackageDirs() {
+    const dirs = [];
+    const projectConfig = this.config.projectConfig;
 
     // Paquetes
     if (projectConfig.packages.enabled && projectConfig.packages.srcDir && fs.existsSync(projectConfig.packages.srcDir)) {
