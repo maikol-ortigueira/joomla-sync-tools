@@ -65,7 +65,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '18'
+          node-version: '20'
       
       - name: Checkout and setup joomla-sync-tools
         run: |
@@ -169,17 +169,6 @@ jobs:
             exit 1
           fi
       
-      - name: Generate Joomla Update Feed
-        run: |
-          echo "📋 Generating Joomla update feed..."
-          cd ${{ github.workspace }}
-          node /tmp/joomla-sync-tools/scripts/generate-update-feed.js
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
-          GITHUB_REF: ${{ github.ref }}
-          GITHUB_WORKSPACE: ${{ github.workspace }}
-      
       - name: Create GitHub Release
         run: |
           node /tmp/joomla-sync-tools/scripts/create-release.js
@@ -188,6 +177,18 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
           GITHUB_REF: ${{ github.ref }}
           GITHUB_WORKSPACE: ${{ github.workspace }}
+
+      - name: Register release on update server
+        run: node /tmp/joomla-sync-tools/scripts/register-update-release.js
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_REF: ${{ github.ref }}
+          UPDATES_SERVER_URL: ${{ vars.UPDATES_SERVER_URL }}
+          UPDATES_SERVER_API_TOKEN: ${{ secrets.UPDATES_SERVER_API_TOKEN }}
+          UPDATES_EXTENSION_SLUG: ${{ vars.UPDATES_EXTENSION_SLUG }}
+          UPDATE_ASSET_NAME: ${{ vars.UPDATE_ASSET_NAME }}
+          JOOMLA_UPDATE_VERSIONS: ${{ vars.JOOMLA_UPDATE_VERSIONS }}
       
       - name: Upload release artifacts
         if: failure()

@@ -17,6 +17,7 @@
     "setup:ci-cd": "node scripts/setup-ci-cd.js",
     "update-server": "node scripts/update-server.js",
     "update-server:migrate": "node scripts/migrate-update-server.js",
+    "update-release:register": "node scripts/register-update-release.js",
     "test": "node --test"
   },
   "keywords": [

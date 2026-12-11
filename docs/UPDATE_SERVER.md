@@ -199,6 +199,31 @@ Idempotency-Key: example-extension-1.0.0
 
 The server resolves GitHub owner, repository, and asset ID internally; clients cannot provide an arbitrary download URL.
 
+### Register releases from CI/CD
+
+After creating the GitHub release and uploading its assets, run:
+
+```bash
+node scripts/register-update-release.js
+```
+
+Required workflow secrets and variables:
+
+```text
+UPDATES_SERVER_URL
+UPDATES_SERVER_API_TOKEN
+UPDATES_EXTENSION_SLUG
+```
+
+Optional:
+
+```text
+UPDATE_ASSET_NAME
+JOOMLA_UPDATE_VERSIONS
+```
+
+The registrar queries the release assets by tag. If `UPDATE_ASSET_NAME` is omitted, it requires exactly one `pkg_*.v<version>.zip` asset. It then calls the administrative API with an idempotency key and verifies that the generated Joomla feed contains the new version.
+
 ### Create a license
 
 ```http
