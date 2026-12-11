@@ -86,6 +86,19 @@ test('selects the package from the slug and tag', () => {
   }).id, 20);
 });
 
+test('selects a package whose original directory became a name prefix', () => {
+  const registrar = new UpdateReleaseRegistrar({
+    GITHUB_REF: 'refs/tags/v1.2.3',
+    UPDATES_EXTENSION_SLUG: 'example-extension'
+  }, async () => {});
+
+  assert.equal(registrar.selectAsset({
+    assets: [
+      { id: 20, name: 'packages.pkg_example-extension.v1.2.3.zip' }
+    ]
+  }).id, 20);
+});
+
 test('uses configured Joomla versions or the default', () => {
   const configured = new UpdateReleaseRegistrar({
     JOOMLA_UPDATE_VERSIONS: '4, 5'

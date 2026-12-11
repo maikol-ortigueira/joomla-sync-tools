@@ -58,9 +58,13 @@ class UpdateReleaseRegistrar {
     const assets = release.assets || [];
     const version = this.getVersion();
     const expectedName = `pkg_${this.extensionSlug}.v${version}.zip`;
-    const versionedPackages = assets.filter((asset) =>
-      asset.name.split('/').pop() === expectedName
-    );
+    const versionedPackages = assets.filter((asset) => {
+      const filename = asset.name.split('/').pop();
+      return filename === expectedName
+        || filename.endsWith(`.${expectedName}`)
+        || filename.endsWith(`_${expectedName}`)
+        || filename.endsWith(`-${expectedName}`);
+    });
     if (versionedPackages.length !== 1) {
       throw new Error(
         `Expected exactly one ${expectedName} asset; found ${versionedPackages.length}`

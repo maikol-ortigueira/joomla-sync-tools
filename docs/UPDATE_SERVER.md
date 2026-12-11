@@ -215,7 +215,7 @@ UPDATES_SERVER_API_TOKEN
 UPDATES_EXTENSION_SLUG
 ```
 
-The registrar derives the package name from `UPDATES_EXTENSION_SLUG` and the tag. For example, tag `v1.2.3` and slug `example-extension` require exactly one `pkg_example-extension.v1.2.3.zip` asset. It then calls the administrative API with an idempotency key, publishes compatibility for Joomla 4, 5, and 6, and verifies that the generated feed contains the new version.
+The release creator uploads ZIPs using only their basename. The registrar derives the package name from `UPDATES_EXTENSION_SLUG` and the tag. For example, tag `v1.2.3` and slug `example-extension` require exactly one `pkg_example-extension.v1.2.3.zip` asset. For compatibility with existing releases, GitHub-renamed names such as `packages.pkg_example-extension.v1.2.3.zip` are also accepted. The registrar then calls the administrative API with an idempotency key and verifies that the generated feed contains the new version.
 
 Set the optional GitHub Actions variable `JOOMLA_UPDATE_VERSIONS` to override compatibility, for example `4,5,6` or `5`. If it is not defined, the registrar reads the value from the process environment and finally uses `4,5,6` as its default.
 

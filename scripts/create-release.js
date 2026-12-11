@@ -352,9 +352,10 @@ class ReleaseCreator {
 
     for (const asset of assets) {
       try {
-        await this.uploadAsset(releaseId, asset.path, asset.name);
+        await this.uploadAsset(releaseId, asset.path, path.basename(asset.name));
       } catch (err) {
-        console.error(`⚠️  Error adjuntando ${asset.name}: ${err.message}`);
+        console.error(`❌ Error adjuntando ${asset.name}: ${err.message}`);
+        throw err;
       }
     }
 
