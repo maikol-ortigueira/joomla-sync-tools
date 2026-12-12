@@ -42,9 +42,10 @@ Se ha añadido soporte para usar wildcards en los archivos de manifiesto XML de 
 
 **Comportamiento:**
 - Si `<version>` contiene `{version}` o está vacío, se reemplaza usando la versión de este orden de precedencia:
-  1. **Git Tag** (ej: `v1.0.0` → `1.0.0`)
-  2. **Variable de entorno `VERSION`**
-  3. Si ninguna de las anteriores existe, se genera un error y se aborta el empaquetado
+  1. **Archivo `.env` del Proyecto** (ej: `VERSION=1.7.0`)
+  2. **Git Tag** (ej: `v1.0.0` → `1.0.0`)
+  3. **Variable de entorno `VERSION`**
+  4. Si ninguna de las anteriores existe, se genera un error y se aborta el empaquetado
 - Si contiene otro valor, se mantiene sin cambios
 
 **Ejemplos:**
@@ -83,25 +84,32 @@ Error: Manifest tiene wildcard {version} o está vacío, pero no hay versión di
 
 La versión se resuelve en el siguiente orden de precedencia:
 
-1. **Git Tag**: Si el empaquetado se ejecuta en un commit que tiene un tag (ej: `v1.0.0`), se usa ese tag sin el prefijo "v"
-2. **Variable de Entorno**: Si existe la variable `VERSION`, se usa ese valor
-3. **Error**: Si ninguna de las anteriores existe y el manifiesto requiere versión, se genera error
+1. **Archivo `.env` del Proyecto**: Si existe `.env` en la raíz del proyecto con la variable `VERSION`, se usa ese valor
+2. **Git Tag**: Si el empaquetado se ejecuta en un commit que tiene un tag (ej: `v1.0.0`), se usa ese tag sin el prefijo "v"
+3. **Variable de Entorno**: Si existe la variable `VERSION` en el entorno del sistema, se usa ese valor
+4. **Error**: Si ninguna de las anteriores existe y el manifiesto requiere versión, se genera error
 
 ### Ejemplos de Resolución
 
 ```bash
-# Escenario 1: En un commit con tag v1.6.9
+# Escenario 1: .env del proyecto contiene VERSION=1.7.0
+$ cat joomla_extensions/.env | grep VERSION
+VERSION=1.7.0
+
+# Resultado: version = 1.7.0 ✓ (se usa primero)
+
+# Escenario 2: Sin .env del proyecto, pero con git tag v1.6.9
 $ git describe --tags --exact-match HEAD
 v1.6.9
 
-# Resultado: version = 1.6.9
+# Resultado: version = 1.6.9 ✓
 
-# Escenario 2: Sin tag, pero con VERSION en .env
+# Escenario 3: Sin .env del proyecto ni tag, pero con VERSION en env
 export VERSION=2.0.0
 
-# Resultado: version = 2.0.0
+# Resultado: version = 2.0.0 ✓
 
-# Escenario 3: Sin tag y sin VERSION
+# Escenario 4: Sin ninguna de las anteriores
 # Resultado: ERROR si el manifest tiene {version} o está vacío
 ```
 
@@ -275,7 +283,10 @@ El proceso de validación ocurre durante el empaquetado:
 
 ## Notas Importantes
 
-1. **Actualización de Manifiestos**: Los archivos manifest se actualizan **en disco** durante el empaquetado. Después de ejecutar el script, los manifiestos tendrán sus wildcards reemplazados.
+1. **Actualización de Manifiestos**: Los archivos manifest se actualizan **SOLO EN MEMORIA durante el empaquetado**. Los archivos en el repositorio mantienen los wildcards `{date}` y `{version}` sin cambios, permitiendo reutilizarlos en futuros empaquetados.
+
+   - **En Disco**: `<version>{version}</version>`
+   - **En el ZIP**: `<version>1.6.9</version>`
 
 2. **Git Tag**: Para que se use automáticamente, se debe hacer un tag antes de empaquetado. En CI/CD, típicamente ocurre en push de tag.
 
@@ -284,3 +295,5 @@ El proceso de validación ocurre durante el empaquetado:
 4. **Formato de Fecha**: Siempre `YYYY-MM-DD` (ISO 8601). Ejemplo: `2026-12-12`
 
 5. **Versión**: Sin prefijo "v". Si git tag es `v1.0.0`, se extrae `1.0.0`
+
+6. **Reversibilidad**: Como los cambios solo están en memoria, el repositorio siempre permanece en su estado original. No se requiere commit de cambios después del empaquetado.

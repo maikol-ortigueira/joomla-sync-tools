@@ -70,13 +70,20 @@ class PackageManager {
       await this.copyExtensionZipsToPackage(outputDir);
 
       // ============================================================
-      // FASE 3: Recopilar y empaquetar PAQUETES
+      // FASE 3: Preparar ZIPs para Packages (buscar últimas versiones)
       // ============================================================
       const packageDirs = this.collectPackageDirs();
       
+      if (packageDirs.length > 0) {
+        await this.preparePackageZips(packageDirs, outputDir);
+      }
+
+      // ============================================================
+      // FASE 4: Recopilar y empaquetar PAQUETES
+      // ============================================================
       let packageResults = [];
       if (packageDirs.length > 0) {
-        this.logger.section('FASE 3: Empaquetando Packages');
+        this.logger.section('FASE 4: Empaquetando Packages');
         this.logger.info(`Packages encontrados: ${packageDirs.length}`);
         packageDirs.forEach(dir => {
           this.logger.debug(`  - ${path.relative(this.config.projectPath, dir)}`);
@@ -89,9 +96,9 @@ class PackageManager {
       }
 
       // ============================================================
-      // FASE 4: Actualizar manifest del package automáticamente
+      // FASE 5: Actualizar manifest del package automáticamente
       // ============================================================
-      this.logger.section('FASE 4: Actualizando manifests');
+      this.logger.section('FASE 5: Actualizando manifests');
       await this.updatePackageManifest(outputDir);
 
       // ============================================================
@@ -171,6 +178,18 @@ class PackageManager {
       }
 
       const packageDir = path.join(packagesDir, packageFolder);
+      
+      // Leer el manifest del package para saber qué ZIPs se necesitan
+      const manifestUpdater = new ManifestUpdater(this.logger);
+      const manifestPath = manifestUpdater.findPackageManifest(packageDir);
+      
+      let requiredZips = [];
+      if (manifestPath) {
+        // Usar XML parser para extraer ZIPs (ignora automáticamente comentarios)
+        const zipNames = await manifestUpdater.extractZipNamesFromManifest(manifestPath);
+        requiredZips = zipNames.map(name => name.replace('.zip', ''));
+      }
+
       let copiedCount = 0;
       
       // Tipos de extensiones a procesar
@@ -184,21 +203,26 @@ class PackageManager {
         
         zips.forEach(src => {
           const filename = path.basename(src);
-          const dest = path.join(packageDir, filename);
+          const fileBaseName = filename.replace(/\.v[\d.]+\.zip$/, '');
           
-          try {
-            fs.copyFileSync(src, dest);
-            this.logger.debug(`  Copiado: ${filename} → ${packageFolder}/`);
-            copiedCount++;
-          } catch (err) {
-            this.logger.warn(`No se pudo copiar ${filename}: ${err.message}`);
+          // Solo copiar si el ZIP está en la lista de requeridos o si no hay manifest
+          if (requiredZips.length === 0 || requiredZips.includes(fileBaseName)) {
+            const dest = path.join(packageDir, filename);
+            
+            try {
+              fs.copyFileSync(src, dest);
+              this.logger.debug(`  Copiado: ${filename} → ${packageFolder}/`);
+              copiedCount++;
+            } catch (err) {
+              this.logger.warn(`No se pudo copiar ${filename}: ${err.message}`);
+            }
           }
         });
       }
 
       if (copiedCount > 0) {
         this.logger.section('ZIPs copiados al package');
-        this.logger.success(`  ✓ ${copiedCount} ZIPs copiados a ${packageFolder}/`);
+        this.logger.success(`  ✓ ${copiedCount} ZIPs copiados a ${packageFolder}/ (filtrados por manifest)`);
       }
 
     } catch (err) {
@@ -365,6 +389,134 @@ class PackageManager {
   }
 
   /**
+   * Prepara los archivos ZIP para los packages
+   * Busca la última versión de cada ZIP mencionado en el manifest y la copia sin versión
+   */
+  async preparePackageZips(packageDirs, outputDir) {
+    try {
+      const manifestUpdater = new ManifestUpdater(this.logger);
+      
+      this.logger.section('FASE 3.5: Preparando ZIPs para Packages');
+
+      let processedCount = 0;
+
+      for (const packageDir of packageDirs) {
+        // Buscar el manifest del package
+        const manifestPath = manifestUpdater.findPackageManifest(packageDir);
+        
+        if (!manifestPath) {
+          this.logger.debug(`No se encontró manifest en ${packageDir}`);
+          continue;
+        }
+
+        const manifestDir = path.dirname(manifestPath);
+
+        this.logger.info(`Procesando: ${path.relative(this.config.projectPath, manifestPath)}`);
+
+        // Extraer nombres de ZIPs del manifest usando XML parser (ignora automáticamente comentarios)
+        const zipNames = await manifestUpdater.extractZipNamesFromManifest(manifestPath);
+
+        if (zipNames.length === 0) {
+          this.logger.debug('  No se encontraron referencias a ZIPs en el manifest');
+          continue;
+        }
+
+        this.logger.info(`  Archivos esperados: ${zipNames.length}`);
+
+        // Para cada ZIP esperado, buscar la última versión
+        for (const zipName of zipNames) {
+          // Extraer el nombre base sin versión
+          // Ej: com_ortentrenamientos.zip → com_ortentrenamientos
+          const baseName = zipName.replace('.zip', '');
+
+          
+          // Buscar el archivo con este nombre base en el directorio de releases
+          const releasesDir = outputDir;
+          if (!fs.existsSync(releasesDir)) {
+            this.logger.warn(`    ✗ Directorio de releases no existe: ${releasesDir}`);
+            continue;
+          }
+
+          // Buscar recursivamente en subdirectorios de releases
+          let foundZip = null;
+          const searchForZip = (dir) => {
+            if (!fs.existsSync(dir)) return;
+            
+            const files = fs.readdirSync(dir);
+            for (const file of files) {
+              const fullPath = path.join(dir, file);
+              const stat = fs.statSync(fullPath);
+              
+              if (stat.isDirectory()) {
+                // Buscar recursivamente
+                const result = searchForZip(fullPath);
+                if (result) return result;
+              } else if (file.startsWith(baseName) && file.endsWith('.zip')) {
+                // Encontrado: baseName.vX.Y.Z.zip
+                return fullPath;
+              }
+            }
+            return null;
+          };
+
+          foundZip = searchForZip(releasesDir);
+
+          if (foundZip) {
+            // Copiar el ZIP encontrado al directorio del package sin versión
+            const targetPath = path.join(manifestDir, zipName);
+            
+            // Solo copiar si no existe o si el origen es más nuevo
+            let shouldCopy = !fs.existsSync(targetPath);
+            if (!shouldCopy) {
+              const sourceStats = fs.statSync(foundZip);
+              const targetStats = fs.statSync(targetPath);
+              shouldCopy = sourceStats.mtimeMs > targetStats.mtimeMs;
+            }
+
+            if (shouldCopy) {
+              fs.copyFileSync(foundZip, targetPath);
+              this.logger.success(`    ✓ ${zipName} (from ${path.basename(foundZip)})`);
+              processedCount++;
+            } else {
+              this.logger.debug(`    → ${zipName} (ya existe y es actual)`);
+            }
+          } else {
+            this.logger.warn(`    ✗ No se encontró: ${baseName}*.zip`);
+          }
+        }
+
+        // Limpiar archivos versionados del directorio del package
+        // Solo mantener los archivos sin versión que especifica el manifest
+        const files = fs.readdirSync(manifestDir);
+        for (const file of files) {
+          if (file.endsWith('.zip')) {
+            const fileBaseName = file.replace(/\.v[\d.]+\.zip$/, '.zip');
+            
+            // Si es un archivo versionado (contiene .vX.Y.Z.zip) y NO está en la lista de ZIP del manifest
+            if (file !== fileBaseName && !zipNames.includes(file)) {
+              const filePath = path.join(manifestDir, file);
+              try {
+                fs.unlinkSync(filePath);
+                this.logger.debug(`    ✓ Eliminado: ${file} (versionado)`);
+              } catch (err) {
+                this.logger.warn(`    ✗ No se pudo eliminar: ${file}`);
+              }
+            }
+          }
+        }
+      }
+
+      if (processedCount > 0) {
+        this.logger.success(`✓ ${processedCount} archivo(s) preparado(s) para packages`);
+      }
+
+    } catch (err) {
+      this.logger.error(`Error al preparar ZIPs del package: ${err.message}`);
+      this.logger.debug(err.stack);
+    }
+  }
+
+  /**
    * Actualiza automáticamente el manifest del package con las versiones de los ZIPs
    */
   async updatePackageManifest(outputDir) {
@@ -383,31 +535,17 @@ class PackageManager {
       this.logger.info(`Manifest: ${path.relative(this.config.projectPath, manifestPath)}`);
       this.logger.info(`Releases: ${outputDir}`);
 
-      // Actualizar manifest
-      const updateResult = await manifestUpdater.updateManifestWithZipVersions(manifestPath, outputDir);
-
-      if (updateResult.success) {
-        this.logger.success('✓ Manifest actualizado correctamente');
-        
-        // Mostrar detalles de actualización
-        updateResult.details.forEach(detail => {
-          this.logger.info(`  ${detail}`);
+      // NOTA: NO llamamos a updateManifestWithZipVersions
+      // El manifest en el ZIP se genera con wildcards reemplazados durante el empaquetado
+      // El archivo en el repositorio debe mantener los wildcards originales
+      
+      // Solo informar cuáles fueron los archivos generados
+      const zipFiles = manifestUpdater.findAllZipFiles(outputDir);
+      if (zipFiles.length > 0) {
+        this.logger.success('✓ Archivos generados:');
+        zipFiles.forEach(zip => {
+          this.logger.info(`  ✓ ${zip.info.filename}`);
         });
-
-        updateResult.updated.forEach(update => {
-          this.logger.info(
-            `  ✓ ${update.id}: v${update.oldVersion || '?'} → v${update.newVersion}`
-          );
-        });
-      } else {
-        if (updateResult.errors.length > 0) {
-          this.logger.warn('No se pudo actualizar el manifest:');
-          updateResult.errors.forEach(error => {
-            this.logger.error(`  ✗ ${error}`);
-          });
-        } else {
-          this.logger.warn('No se realizó actualización del manifest');
-        }
       }
 
     } catch (err) {
