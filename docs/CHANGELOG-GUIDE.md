@@ -117,3 +117,8 @@ and the server publishes:
 
 The XML contains all published release entries, while Joomla selects the entry
 whose `<version>` exactly matches the update being inspected.
+
+Entries are emitted as UTF-8 CDATA text, matching Joomla's changelog convention.
+Spanish text, accents, and `ñ` are supported without converting the source
+Markdown to English. XML metacharacters are escaped before being placed in
+CDATA so Joomla renders them as text rather than HTML.

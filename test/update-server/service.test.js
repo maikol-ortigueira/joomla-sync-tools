@@ -93,9 +93,26 @@ test('renderChangelogFeed emits Joomla entries using the complete release versio
   assert.match(xml, /<element>pkg_example<\/element>/);
   assert.match(xml, /<type>package<\/type>/);
   assert.match(xml, /<version>1\.2\.0-rc\.2<\/version>/);
-  assert.match(xml, /<fix>\s*<item>Fixed &lt;unsafe&gt; &amp; content\.<\/item>/);
-  assert.match(xml, /<addition>\s*<item>Added reports\.<\/item>/);
+  assert.match(xml, /<fix>\s*<item><!\[CDATA\[Fixed &lt;unsafe&gt; &amp; content\.\]\]><\/item>/);
+  assert.match(xml, /<addition>\s*<item><!\[CDATA\[Added reports\.\]\]><\/item>/);
   assert.doesNotMatch(xml, /1\.2\.0<\/version>/);
+});
+
+test('renderChangelogFeed keeps UTF-8 entries in one CDATA node', () => {
+  const xml = renderChangelogFeed(extension, [{
+    version: '1.2.0',
+    changelog: {
+      entries: {
+        addition: ['Añadido soporte para la configuración automática.']
+      }
+    }
+  }]);
+
+  assert.match(
+    xml,
+    /<!\[CDATA\[Añadido soporte para la configuración automática\.\]\]>/
+  );
+  assert.equal((xml.match(/<!\[CDATA\[/g) || []).length, 1);
 });
 
 test('release registration validates and normalizes changelog payloads', async () => {
