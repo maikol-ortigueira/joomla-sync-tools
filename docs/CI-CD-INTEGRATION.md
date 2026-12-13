@@ -108,6 +108,11 @@ When registering a release with `register-update-release.js`, the Joomla stabili
 
 Set `UPDATE_STABILITY` only as a manual override. See [Tag and Update Stability Guide](TAG-VERSIONING-GUIDE.md).
 
+Keep a `changelog.md` next to each extension manifest. Pass
+`PROJECT_WORKSPACE` to the update release registrar; prereleases reuse the base
+version's notes unless an exact prerelease section exists. See the
+[Joomla Update Changelog Guide](CHANGELOG-GUIDE.md).
+
 ### Manual Setup
 
 The workflow file is already created at `.github/workflows/release.yml`. No additional setup is required beyond the standard project configuration.

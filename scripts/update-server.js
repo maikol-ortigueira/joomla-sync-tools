@@ -74,6 +74,20 @@ class UpdateServer {
     }
 
     if ((request.method === 'GET' || request.method === 'HEAD')
+      && parts.length === 3
+      && parts[0] === 'joomla'
+      && parts[2] === 'changelog.xml') {
+      const xml = await this.service.getChangelogFeed(decodeURIComponent(parts[1]));
+      response.writeHead(200, {
+        'Content-Type': 'application/xml; charset=utf-8',
+        'Cache-Control': 'public, max-age=300',
+        'X-Content-Type-Options': 'nosniff'
+      });
+      response.end(request.method === 'HEAD' ? undefined : xml);
+      return;
+    }
+
+    if ((request.method === 'GET' || request.method === 'HEAD')
       && parts.length === 5
       && parts[0] === 'joomla'
       && parts[2] === 'releases') {

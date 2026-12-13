@@ -1,6 +1,10 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { UpdateService, renderFeed } = require('../../lib/update-server/service');
+const {
+  UpdateService,
+  renderFeed,
+  renderChangelogFeed
+} = require('../../lib/update-server/service');
 const { hashDownloadKey } = require('../../lib/update-server/security');
 
 const config = {
@@ -32,6 +36,9 @@ test('renderFeed escapes XML and uses the controlled update URL', () => {
     stability: 'stable',
     info_url: 'https://updates.example.com/releases/1.2.0',
     info_url_title: 'Release 1.2.0',
+    changelog: {
+      entries: { fix: ['A correction & improvement.'] }
+    },
     joomla_versions: ['4', '5']
   }], config.publicBaseUrl);
 
@@ -44,6 +51,10 @@ test('renderFeed escapes XML and uses the controlled update URL', () => {
   assert.match(xml, /<length>123456<\/length>/);
   assert.match(
     xml,
+    /<changelogurl>https:\/\/updates\.example\.com\/joomla\/example-extension\/changelog\.xml<\/changelogurl>/
+  );
+  assert.match(
+    xml,
     /<infourl title="Release 1\.2\.0">https:\/\/updates\.example\.com\/releases\/1\.2\.0<\/infourl>/
   );
   assert.doesNotMatch(xml, /<targetplatform[^>]+version="4"\/>.*<targetplatform/s);
@@ -52,6 +63,78 @@ test('renderFeed escapes XML and uses the controlled update URL', () => {
     /https:\/\/updates\.example\.com\/joomla\/example-extension\/releases\/1\.2\.0\/pkg_example\.v1\.2\.0\.zip/
   );
   assert.doesNotMatch(xml, /github\.com/);
+});
+
+test('renderChangelogFeed emits Joomla entries using the complete release version', () => {
+  const xml = renderChangelogFeed(extension, [{
+    version: '1.2.0-rc.2',
+    changelog: {
+      sourceVersion: '1.2.0',
+      releaseVersion: '1.2.0-rc.2',
+      entries: {
+        fix: ['Fixed <unsafe> & content.'],
+        addition: ['Added reports.']
+      }
+    }
+  }]);
+
+  assert.match(xml, /<element>pkg_example<\/element>/);
+  assert.match(xml, /<type>package<\/type>/);
+  assert.match(xml, /<version>1\.2\.0-rc\.2<\/version>/);
+  assert.match(xml, /<fix>\s*<item>Fixed &lt;unsafe&gt; &amp; content\.<\/item>/);
+  assert.match(xml, /<addition>\s*<item>Added reports\.<\/item>/);
+  assert.doesNotMatch(xml, /1\.2\.0<\/version>/);
+});
+
+test('release registration validates and normalizes changelog payloads', async () => {
+  let saved;
+  const service = new UpdateService({
+    config,
+    store: {
+      getExtension: async () => extension,
+      upsertRelease: async (extensionId, release) => {
+        saved = release;
+        return {
+          id: 'release-id',
+          extension_id: extensionId,
+          version: release.version,
+          ...release,
+          asset_name: release.assetName,
+          asset_id: release.assetId,
+          release_tag: release.releaseTag,
+          joomla_versions: release.joomlaVersions,
+          published_at: release.publishedAt
+        };
+      }
+    },
+    githubClient: {}
+  });
+
+  await service.createOrUpdateRelease(extension.slug, {
+    version: '1.2.0-rc.2',
+    assetName: 'pkg_example.v1.2.0-rc.2.zip',
+    assetId: 10,
+    releaseTag: 'v1.2.0-rc.2',
+    changelog: {
+      sourceVersion: '1.2.0',
+      releaseVersion: '1.2.0-rc.2',
+      entries: { fix: ['Corrected parsing.'] }
+    }
+  });
+  assert.equal(saved.changelog.sourceVersion, '1.2.0');
+  assert.deepEqual(saved.changelog.entries.fix, ['Corrected parsing.']);
+  assert.deepEqual(saved.changelog.entries.security, []);
+
+  await assert.rejects(
+    () => service.createOrUpdateRelease(extension.slug, {
+      version: '1.2.0',
+      assetName: 'pkg_example.v1.2.0.zip',
+      assetId: 10,
+      releaseTag: 'v1.2.0',
+      changelog: { entries: { feature: ['Unsupported.'] } }
+    }),
+    (error) => error.status === 400
+  );
 });
 
 test('paid downloads reject missing, expired, and wrong-extension keys', async () => {

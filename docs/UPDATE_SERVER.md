@@ -130,6 +130,17 @@ GET /joomla/{extension}/updates.xml
 
 Returns an XML `<updates>` feed. This endpoint is public.
 
+### Changelog feed
+
+```http
+GET /joomla/{extension}/changelog.xml
+HEAD /joomla/{extension}/changelog.xml
+```
+
+Returns Joomla-compatible `<changelogs>` XML for all published releases that
+have changelog data. Update entries with data link to this endpoint through
+`<changelogurl>`.
+
 ### Release download
 
 ```http
@@ -236,6 +247,9 @@ PHP_MINIMUM=8.1
 UPDATE_STABILITY=stable
 UPDATE_INFO_URL=https://updates.example.com/releases/{version}
 UPDATE_INFO_URL_TITLE=Release notes
+PROJECT_WORKSPACE=/path/to/joomla_extensions
+UPDATES_EXTENSION_TYPE=package
+UPDATE_CHANGELOG_FILE=
 ```
 
 By default, `UPDATE_STABILITY` is detected from the Git tag:
@@ -251,6 +265,17 @@ By default, `UPDATE_STABILITY` is detected from the Git tag:
 Set `UPDATE_STABILITY` only to override automatic detection. Its value must be `stable`, `rc`, `beta`, `alpha`, or `dev`.
 
 `UPDATE_INFO_URL` supports `{version}` and `{tag}` placeholders. The generated feed includes `<length>` from GitHub's asset size and uses a single `<targetplatform>` regular expression, avoiding overwritten compatibility metadata.
+
+If the extension folder contains `changelog.md`, the registrar parses the
+section for the current release and sends it with the administrative payload.
+Prerelease tags such as `v1.2.3-rc.1` reuse the `## 1.2.3` section when no exact
+prerelease section exists. Re-registering the same release updates notes when
+the file changes.
+
+The server exposes the accumulated history at
+`/joomla/{extension}/changelog.xml` and adds `<changelogurl>` to update entries
+with changelog data. See [CHANGELOG-GUIDE.md](CHANGELOG-GUIDE.md) for the full
+format and supported categories.
 
 ### Create a license
 

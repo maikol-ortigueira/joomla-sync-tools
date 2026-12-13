@@ -1,5 +1,8 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const UpdateReleaseRegistrar = require('../scripts/register-update-release');
 
 function jsonResponse(body, status = 200) {
@@ -168,6 +171,57 @@ test('rejects unsupported manual stability values', () => {
   }, async () => {});
 
   assert.throws(() => registrar.resolveStability(), /Invalid UPDATE_STABILITY/);
+});
+
+test('registers an extension-local changelog and changes idempotency with its content', async () => {
+  const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'release-workspace-'));
+  try {
+    const extensionDir = path.join(workspace, 'packages', 'example-extension');
+    fs.mkdirSync(extensionDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(extensionDir, 'changelog.md'),
+      '## 1.2.3\n### Fix\n- Corrected registration.\n'
+    );
+    let payload;
+    let idempotencyKey;
+    const registrar = new UpdateReleaseRegistrar({
+      UPDATES_SERVER_URL: 'https://updates.example.com',
+      UPDATES_SERVER_API_TOKEN: 'service-token',
+      UPDATES_EXTENSION_SLUG: 'example-extension',
+      GITHUB_REPOSITORY: 'example-owner/example-repository',
+      GITHUB_TOKEN: 'github-token',
+      GITHUB_REF: 'refs/tags/v1.2.3-rc.1',
+      PROJECT_WORKSPACE: workspace
+    }, async (url, options = {}) => {
+      if (url.includes('api.github.com')) {
+        return jsonResponse({
+          assets: [{
+            id: 20,
+            name: 'pkg_example-extension.v1.2.3-rc.1.zip',
+            size: 123
+          }]
+        });
+      }
+      payload = JSON.parse(options.body);
+      idempotencyKey = options.headers['Idempotency-Key'];
+      return jsonResponse({ extension: 'example-extension', version: '1.2.3-rc.1' }, 201);
+    });
+
+    await registrar.registerRelease();
+
+    assert.equal(payload.changelog.sourceVersion, '1.2.3');
+    assert.equal(payload.changelog.releaseVersion, '1.2.3-rc.1');
+    assert.deepEqual(payload.changelog.entries.fix, ['Corrected registration.']);
+    assert.match(idempotencyKey, /-changelog-[a-f0-9]{12}$/);
+    const previousKey = idempotencyKey;
+    fs.writeFileSync(
+      path.join(extensionDir, 'changelog.md'),
+      '## 1.2.3\n### Fix\n- Corrected registration again.\n'
+    );
+    assert.notEqual(registrar.changelogIdempotencyKey(20, registrar.getChangelog()), previousKey);
+  } finally {
+    fs.rmSync(workspace, { recursive: true });
+  }
 });
 
 test('rejects unsupported or malformed GitHub digests', () => {

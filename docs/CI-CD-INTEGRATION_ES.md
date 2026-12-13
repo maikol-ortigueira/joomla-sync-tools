@@ -108,6 +108,11 @@ Al registrar un release con `register-update-release.js`, la estabilidad de Joom
 
 Configura `UPDATE_STABILITY` solo como override manual. Consulta la [Guía de Tags y Estabilidad](TAG-VERSIONING-GUIDE.md).
 
+Mantén un `changelog.md` junto al manifiesto de cada extensión. Pasa
+`PROJECT_WORKSPACE` al registrador de releases; los prerreleases reutilizan las
+notas de la versión base salvo que exista una sección específica. Consulta la
+[Guía de Changelog](CHANGELOG-GUIDE.md).
+
 ### Configuración Manual
 
 El archivo de workflow ya está creado en `.github/workflows/release.yml`. No se requiere configuración adicional más allá de la configuración estándar del proyecto.

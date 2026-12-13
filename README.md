@@ -173,6 +173,7 @@ Detailed documentation for each feature:
 - **[Packaging Guide](docs/PACKAGING.md)** - How to package and version your extensions
 - **[CI/CD Integration Guide](docs/CI-CD-INTEGRATION.md)** - Automate release creation with GitHub Actions
 - **[Joomla Update Server](docs/UPDATE_SERVER.md)** - Docker deployment, feeds, licenses, and private GitHub downloads
+- **[Joomla Changelog Guide](docs/CHANGELOG-GUIDE.md)** - Extension-local Markdown changelogs and Joomla XML feeds
 - **[Configuration Examples](docs/CONFIGURATION_EXAMPLES.md)** - Real-world configuration examples
 - **[VS Code Integration](docs/VS_CODE_INTEGRATION.md)** - Tips for using with VS Code
 

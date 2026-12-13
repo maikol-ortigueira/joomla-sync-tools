@@ -2,7 +2,12 @@
 
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const dotenv = require('dotenv');
+const {
+  resolveChangelogForVersion,
+  resolveChangelogPath
+} = require('../lib/update-server/changelog');
 
 class UpdateReleaseRegistrar {
   constructor(env = process.env, fetchImpl = fetch) {
@@ -15,6 +20,9 @@ class UpdateReleaseRegistrar {
     this.serverUrl = (env.UPDATES_SERVER_URL || '').replace(/\/$/, '');
     this.serverToken = env.UPDATES_SERVER_API_TOKEN || '';
     this.extensionSlug = env.UPDATES_EXTENSION_SLUG || '';
+    this.extensionType = env.UPDATES_EXTENSION_TYPE || localEnv.UPDATES_EXTENSION_TYPE || 'package';
+    this.projectWorkspace = env.PROJECT_WORKSPACE || localEnv.PROJECT_WORKSPACE || '';
+    this.changelogFileOverride = env.UPDATE_CHANGELOG_FILE || localEnv.UPDATE_CHANGELOG_FILE || '';
     this.repository = env.GITHUB_REPOSITORY || '';
     this.githubToken = env.GITHUB_TOKEN || '';
     this.ref = env.GITHUB_REF || '';
@@ -124,6 +132,7 @@ class UpdateReleaseRegistrar {
     const asset = this.selectAsset(release);
     const version = this.getVersion();
     const stability = this.resolveStability();
+    const changelog = this.getChangelog();
     const infoUrl = this.infoUrlTemplate
       ? this.infoUrlTemplate
         .replaceAll('{version}', version)
@@ -142,8 +151,10 @@ class UpdateReleaseRegistrar {
       infoUrl,
       infoUrlTitle: this.infoUrlTitle || null,
       ...this.parseDigest(asset.digest),
-      publishedAt: release.published_at || new Date().toISOString()
+      publishedAt: release.published_at || new Date().toISOString(),
+      changelog
     };
+    const idempotencyKey = this.changelogIdempotencyKey(asset.id, changelog);
     const endpoint = `${this.serverUrl}/api/v1/extensions/${encodeURIComponent(this.extensionSlug)}/releases`;
     const response = await this.fetch(endpoint, {
       method: 'POST',
@@ -151,7 +162,7 @@ class UpdateReleaseRegistrar {
         Accept: 'application/json',
         Authorization: `Bearer ${this.serverToken}`,
         'Content-Type': 'application/json',
-        'Idempotency-Key': `${this.extensionSlug}-${this.getTagName()}-${asset.id}`
+        'Idempotency-Key': idempotencyKey
       },
       body: JSON.stringify(payload)
     });
@@ -160,6 +171,31 @@ class UpdateReleaseRegistrar {
       throw new Error(`Update server rejected release with ${response.status}: ${body.message || body.error || 'unknown error'}`);
     }
     return { registered: body, asset, endpoint };
+  }
+
+  getChangelog() {
+    const filePath = resolveChangelogPath({
+      workspace: this.projectWorkspace,
+      override: this.changelogFileOverride,
+      extensionSlug: this.extensionSlug,
+      extensionType: this.extensionType
+    });
+    if (!filePath) {
+      return null;
+    }
+    return resolveChangelogForVersion(filePath, this.getVersion());
+  }
+
+  changelogIdempotencyKey(assetId, changelog) {
+    const baseKey = `${this.extensionSlug}-${this.getTagName()}-${assetId}`;
+    if (!changelog) {
+      return baseKey;
+    }
+    const hash = crypto.createHash('sha256')
+      .update(JSON.stringify(changelog))
+      .digest('hex')
+      .slice(0, 12);
+    return `${baseKey}-changelog-${hash}`;
   }
 
   async verifyFeed() {

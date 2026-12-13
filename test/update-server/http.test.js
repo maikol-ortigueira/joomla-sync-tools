@@ -9,6 +9,7 @@ test('HTTP server exposes public health and protects administrative routes', asy
   };
   const service = {
     getFeed: async () => '<updates></updates>\n',
+    getChangelogFeed: async () => '<changelogs></changelogs>\n',
     listLicenses: async () => [],
     close: async () => {}
   };
@@ -39,6 +40,11 @@ test('HTTP server exposes public health and protects administrative routes', asy
   assert.equal(feed.status, 200);
   assert.match(feed.headers.get('content-type'), /application\/xml/);
   assert.equal(await feed.text(), '<updates></updates>\n');
+
+  const changelog = await fetch(`${baseUrl}/joomla/example-extension/changelog.xml`);
+  assert.equal(changelog.status, 200);
+  assert.match(changelog.headers.get('content-type'), /application\/xml/);
+  assert.equal(await changelog.text(), '<changelogs></changelogs>\n');
 
   const denied = await fetch(`${baseUrl}/api/v1/licenses`);
   assert.equal(denied.status, 401);

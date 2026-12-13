@@ -173,6 +173,7 @@ Documentación detallada de cada característica:
 - **[Guía de Empaquetado](docs/PACKAGING_ES.md)** - Cómo empaquetar y versionear tus extensiones
 - **[Guía de Integración CI/CD](docs/CI-CD-INTEGRATION_ES.md)** - Automatiza la creación de releases con GitHub Actions
 - **[Servidor de actualizaciones Joomla](docs/UPDATE_SERVER.md)** - Despliegue Docker, feeds, licencias y descargas privadas
+- **[Guía de Changelog de Joomla](docs/CHANGELOG-GUIDE.md)** - Changelogs Markdown por extensión y feeds XML
 - **[Ejemplos de Configuración](docs/CONFIGURATION_EXAMPLES.md)** - Ejemplos de configuración del mundo real
 - **[Integración con VS Code](docs/VS_CODE_INTEGRATION.md)** - Consejos para usar con VS Code
 
