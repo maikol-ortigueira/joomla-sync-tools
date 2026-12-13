@@ -65,6 +65,18 @@ test('renderFeed escapes XML and uses the controlled update URL', () => {
   assert.doesNotMatch(xml, /github\.com/);
 });
 
+test('renderFeed includes changelogurl for releases without stored changelog data', () => {
+  const xml = renderFeed(extension, [{
+    version: '1.2.0',
+    asset_name: 'pkg_example.v1.2.0.zip'
+  }], config.publicBaseUrl);
+
+  assert.match(
+    xml,
+    /<changelogurl>https:\/\/updates\.example\.com\/joomla\/example-extension\/changelog\.xml<\/changelogurl>/
+  );
+});
+
 test('renderChangelogFeed emits Joomla entries using the complete release version', () => {
   const xml = renderChangelogFeed(extension, [{
     version: '1.2.0-rc.2',

@@ -103,7 +103,7 @@ contain either the exact release version or its base version.
 
 ## Generated Joomla endpoints
 
-The update feed adds a link:
+The update feed adds the following link to every entry:
 
 ```xml
 <changelogurl>https://updates.example.com/joomla/example/changelog.xml</changelogurl>

@@ -138,8 +138,8 @@ HEAD /joomla/{extension}/changelog.xml
 ```
 
 Returns Joomla-compatible `<changelogs>` XML for all published releases that
-have changelog data. Update entries with data link to this endpoint through
-`<changelogurl>`.
+have changelog data. Every update entry links to this endpoint through
+`<changelogurl>`, even when a legacy release has no stored changelog yet.
 
 ### Release download
 
@@ -273,8 +273,8 @@ prerelease section exists. Re-registering the same release updates notes when
 the file changes.
 
 The server exposes the accumulated history at
-`/joomla/{extension}/changelog.xml` and adds `<changelogurl>` to update entries
-with changelog data. See [CHANGELOG-GUIDE.md](CHANGELOG-GUIDE.md) for the full
+`/joomla/{extension}/changelog.xml` and adds `<changelogurl>` to every update
+entry. See [CHANGELOG-GUIDE.md](CHANGELOG-GUIDE.md) for the full
 format and supported categories.
 
 ### Create a license
