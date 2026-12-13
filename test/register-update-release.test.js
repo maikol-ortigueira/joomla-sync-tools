@@ -59,7 +59,10 @@ test('registers the package asset and verifies the generated feed', async () => 
     requests[1].url,
     'https://updates.example.com/api/v1/extensions/example-extension/releases'
   );
-  assert.equal(requests[1].options.headers['Idempotency-Key'], 'example-extension-v1.2.3-20');
+  assert.match(
+    requests[1].options.headers['Idempotency-Key'],
+    /^example-extension-v1\.2\.3-20-payload-[a-f0-9]{12}$/
+  );
   assert.equal(requests[1].options.headers.Authorization, 'Bearer service-token');
   assert.equal(
     JSON.parse(requests[1].options.body).sha256,
@@ -201,80 +204,6 @@ test('registers an extension-local changelog and changes idempotency with its co
             size: 123
           }]
         });
-
-        test('loads non-sensitive release settings from release-config.json', async () => {
-          const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'release-config-workspace-'));
-          try {
-            const extensionDir = path.join(workspace, 'packages', 'example-extension');
-            fs.mkdirSync(extensionDir, { recursive: true });
-            fs.writeFileSync(
-              path.join(extensionDir, 'release-config.json'),
-              JSON.stringify({
-                updateServer: {
-                  url: 'https://updates.example.com',
-                  extensionSlug: 'example-extension',
-                  extensionType: 'package'
-                },
-                release: {
-                  joomlaVersions: ['5', '6'],
-                  phpMinimum: '8.2',
-                  infoUrl: {
-                    template: 'https://example.com/releases/{tag}',
-                    title: 'Release notes'
-                  }
-                }
-              }, null, 2)
-            );
-            fs.writeFileSync(
-              path.join(extensionDir, 'changelog.md'),
-              '## 1.2.3\n### Fix\n- Corrected registration.\n'
-            );
-
-            let payload;
-            const registrar = new UpdateReleaseRegistrar({
-              UPDATES_SERVER_API_TOKEN: 'service-token',
-              GITHUB_REPOSITORY: 'example-owner/example-repository',
-              GITHUB_TOKEN: 'github-token',
-              GITHUB_REF: 'refs/tags/v1.2.3',
-              PROJECT_WORKSPACE: workspace
-            }, async (url, options = {}) => {
-              if (url.includes('api.github.com')) {
-                return jsonResponse({
-                  assets: [{ id: 20, name: 'pkg_example-extension.v1.2.3.zip', size: 123 }]
-                });
-              }
-              payload = JSON.parse(options.body);
-              return jsonResponse({ extension: 'example-extension', version: '1.2.3' }, 201);
-            });
-
-            await registrar.registerRelease();
-            assert.equal(registrar.serverUrl, 'https://updates.example.com');
-            assert.equal(registrar.extensionSlug, 'example-extension');
-            assert.deepEqual(payload.joomlaVersions, ['5', '6']);
-            assert.equal(payload.phpMinimum, '8.2');
-            assert.equal(payload.infoUrl, 'https://example.com/releases/v1.2.3');
-          } finally {
-            fs.rmSync(workspace, { recursive: true });
-          }
-        });
-
-        test('fails when multiple release configs exist and no selector is provided', () => {
-          const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'release-config-ambiguous-'));
-          try {
-            const packageDir = path.join(workspace, 'packages', 'pkg-one');
-            const componentDir = path.join(workspace, 'components', 'cmp-one');
-            fs.mkdirSync(packageDir, { recursive: true });
-            fs.mkdirSync(componentDir, { recursive: true });
-            fs.writeFileSync(path.join(packageDir, 'release-config.json'), '{}');
-            fs.writeFileSync(path.join(componentDir, 'release-config.json'), '{}');
-
-            assert.throws(() => new UpdateReleaseRegistrar({
-              PROJECT_WORKSPACE: workspace
-            }, async () => {}), /Multiple release-config/);
-          } finally {
-            fs.rmSync(workspace, { recursive: true });
-          }
-        });
       }
       payload = JSON.parse(options.body);
       idempotencyKey = options.headers['Idempotency-Key'];
@@ -286,13 +215,126 @@ test('registers an extension-local changelog and changes idempotency with its co
     assert.equal(payload.changelog.sourceVersion, '1.2.3');
     assert.equal(payload.changelog.releaseVersion, '1.2.3-rc.1');
     assert.deepEqual(payload.changelog.entries.fix, ['Corrected registration.']);
-    assert.match(idempotencyKey, /-changelog-[a-f0-9]{12}$/);
+    assert.match(idempotencyKey, /-payload-[a-f0-9]{12}$/);
     const previousKey = idempotencyKey;
     fs.writeFileSync(
       path.join(extensionDir, 'changelog.md'),
       '## 1.2.3\n### Fix\n- Corrected registration again.\n'
     );
-    assert.notEqual(registrar.changelogIdempotencyKey(20, registrar.getChangelog()), previousKey);
+    assert.notEqual(
+      registrar.payloadIdempotencyKey(20, {
+        version: '1.2.3-rc.1',
+        changelog: registrar.getChangelog()
+      }),
+      previousKey
+    );
+  } finally {
+    fs.rmSync(workspace, { recursive: true });
+  }
+});
+
+test('loads non-sensitive release settings from release-config.json', async () => {
+  const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'release-config-workspace-'));
+  try {
+    const extensionDir = path.join(workspace, 'packages', 'example-extension');
+    fs.mkdirSync(extensionDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(extensionDir, 'release-config.json'),
+      JSON.stringify({
+        updateServer: {
+          url: 'https://updates.example.com',
+          extensionSlug: 'example-extension',
+          extensionType: 'package'
+        },
+        release: {
+          joomlaVersions: ['5', '6'],
+          phpMinimum: '8.2',
+          includeDescription: false,
+          infoUrl: {
+            template: 'https://example.com/releases/{tag}',
+            title: 'Release notes {version}'
+          }
+        }
+      }, null, 2)
+    );
+    fs.writeFileSync(
+      path.join(extensionDir, 'changelog.md'),
+      '## 1.2.3\n### Fix\n- Corrected registration.\n'
+    );
+
+    let payload;
+    const registrar = new UpdateReleaseRegistrar({
+      UPDATES_SERVER_API_TOKEN: 'service-token',
+      GITHUB_REPOSITORY: 'example-owner/example-repository',
+      GITHUB_TOKEN: 'github-token',
+      GITHUB_REF: 'refs/tags/v1.2.3',
+      PROJECT_WORKSPACE: workspace
+    }, async (url, options = {}) => {
+      if (url.includes('api.github.com')) {
+        return jsonResponse({
+          assets: [{ id: 20, name: 'pkg_example-extension.v1.2.3.zip', size: 123 }]
+        });
+      }
+      payload = JSON.parse(options.body);
+      return jsonResponse({ extension: 'example-extension', version: '1.2.3' }, 201);
+    });
+
+    await registrar.registerRelease();
+    assert.equal(registrar.serverUrl, 'https://updates.example.com');
+    assert.equal(registrar.extensionSlug, 'example-extension');
+    assert.deepEqual(payload.joomlaVersions, ['5', '6']);
+    assert.equal(payload.phpMinimum, '8.2');
+    assert.equal(payload.description, null);
+    assert.equal(payload.infoUrl, 'https://example.com/releases/v1.2.3');
+    assert.equal(payload.infoUrlTitle, 'Release notes 1.2.3');
+  } finally {
+    fs.rmSync(workspace, { recursive: true });
+  }
+});
+
+test('replaces placeholders in info URL title from env settings', async () => {
+  let payload;
+  const registrar = new UpdateReleaseRegistrar({
+    UPDATES_SERVER_URL: 'https://updates.example.com',
+    UPDATES_SERVER_API_TOKEN: 'service-token',
+    UPDATES_EXTENSION_SLUG: 'example-extension',
+    GITHUB_REPOSITORY: 'example-owner/example-repository',
+    GITHUB_TOKEN: 'github-token',
+    GITHUB_REF: 'refs/tags/v1.2.3-rc.1',
+    UPDATE_INFO_URL: 'https://updates.example.com/releases/{version}',
+    UPDATE_INFO_URL_TITLE: 'Notas {version} ({tag})'
+  }, async (url, options = {}) => {
+    if (url.includes('api.github.com')) {
+      return jsonResponse({
+        assets: [{
+          id: 20,
+          name: 'pkg_example-extension.v1.2.3-rc.1.zip',
+          size: 123
+        }]
+      });
+    }
+    payload = JSON.parse(options.body);
+    return jsonResponse({ extension: 'example-extension', version: '1.2.3-rc.1' }, 201);
+  });
+
+  await registrar.registerRelease();
+  assert.equal(payload.infoUrl, 'https://updates.example.com/releases/1.2.3-rc.1');
+  assert.equal(payload.infoUrlTitle, 'Notas 1.2.3-rc.1 (v1.2.3-rc.1)');
+});
+
+test('fails when multiple release configs exist and no selector is provided', () => {
+  const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'release-config-ambiguous-'));
+  try {
+    const packageDir = path.join(workspace, 'packages', 'pkg-one');
+    const componentDir = path.join(workspace, 'components', 'cmp-one');
+    fs.mkdirSync(packageDir, { recursive: true });
+    fs.mkdirSync(componentDir, { recursive: true });
+    fs.writeFileSync(path.join(packageDir, 'release-config.json'), '{}');
+    fs.writeFileSync(path.join(componentDir, 'release-config.json'), '{}');
+
+    assert.throws(() => new UpdateReleaseRegistrar({
+      PROJECT_WORKSPACE: workspace
+    }, async () => {}), /Multiple release-config/);
   } finally {
     fs.rmSync(workspace, { recursive: true });
   }

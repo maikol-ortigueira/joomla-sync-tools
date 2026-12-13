@@ -31,6 +31,7 @@ test('loads extension release config from package folder', () => {
       release: {
         joomlaVersions: ['4', '5', '6'],
         phpMinimum: '8.1',
+        includeDescription: false,
         infoUrl: {
           template: 'https://example.com/releases/{tag}',
           title: 'Release notes'
@@ -47,6 +48,7 @@ test('loads extension release config from package folder', () => {
     assert.equal(loaded.filePath, filePath);
     assert.equal(loaded.config.updateServer.url, 'https://updates.example.com');
     assert.deepEqual(loaded.config.release.joomlaVersions, ['4', '5', '6']);
+    assert.equal(loaded.config.release.includeDescription, false);
     assert.equal(
       loaded.config.release.infoUrlTemplate,
       'https://example.com/releases/{tag}'
@@ -90,6 +92,13 @@ test('fails on ambiguity, malformed config, and sensitive keys', () => {
     const malformedPath = path.join(workspace, 'release-config.json');
     fs.writeFileSync(malformedPath, '{invalid');
     assert.throws(() => loadReleaseConfig({ workspace, override: malformedPath }), /invalid JSON/);
+
+    fs.writeFileSync(malformedPath, JSON.stringify({
+      release: {
+        includeDescription: 'false'
+      }
+    }));
+    assert.throws(() => loadReleaseConfig({ workspace, override: malformedPath }), /must be a boolean/);
 
     fs.writeFileSync(malformedPath, JSON.stringify({
       updateServer: {

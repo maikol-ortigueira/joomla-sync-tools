@@ -69,6 +69,11 @@ class UpdateReleaseRegistrar {
       || localEnv.UPDATE_INFO_URL_TITLE
       || this.releaseConfigValue('release.infoUrlTitle')
       || '';
+    this.includeDescription = this.resolveIncludeDescription(
+      env.UPDATE_INCLUDE_DESCRIPTION,
+      localEnv.UPDATE_INCLUDE_DESCRIPTION,
+      this.releaseConfigValue('release.includeDescription')
+    );
   }
 
   validate() {
@@ -170,28 +175,25 @@ class UpdateReleaseRegistrar {
     const version = this.getVersion();
     const stability = this.resolveStability();
     const changelog = this.getChangelog();
-    const infoUrl = this.infoUrlTemplate
-      ? this.infoUrlTemplate
-        .replaceAll('{version}', version)
-        .replaceAll('{tag}', this.getTagName())
-      : null;
+    const infoUrl = this.renderTemplate(this.infoUrlTemplate, version);
+    const infoUrlTitle = this.renderTemplate(this.infoUrlTitle, version);
     const payload = {
       version,
       assetName: asset.name,
       assetId: asset.id,
       releaseTag: this.getTagName(),
-      description: release.body || '',
+      description: this.includeDescription ? (release.body || '') : null,
       joomlaVersions: this.joomlaVersions,
       lengthBytes: asset.size || null,
       stability,
       phpMinimum: this.phpMinimum || null,
       infoUrl,
-      infoUrlTitle: this.infoUrlTitle || null,
+      infoUrlTitle,
       ...this.parseDigest(asset.digest),
       publishedAt: release.published_at || new Date().toISOString(),
       changelog
     };
-    const idempotencyKey = this.changelogIdempotencyKey(asset.id, changelog);
+    const idempotencyKey = this.payloadIdempotencyKey(asset.id, payload);
     const endpoint = `${this.serverUrl}/api/v1/extensions/${encodeURIComponent(this.extensionSlug)}/releases`;
     const response = await this.fetch(endpoint, {
       method: 'POST',
@@ -223,16 +225,13 @@ class UpdateReleaseRegistrar {
     return resolveChangelogForVersion(filePath, this.getVersion());
   }
 
-  changelogIdempotencyKey(assetId, changelog) {
+  payloadIdempotencyKey(assetId, payload) {
     const baseKey = `${this.extensionSlug}-${this.getTagName()}-${assetId}`;
-    if (!changelog) {
-      return baseKey;
-    }
     const hash = crypto.createHash('sha256')
-      .update(JSON.stringify(changelog))
+      .update(JSON.stringify(payload || {}))
       .digest('hex')
       .slice(0, 12);
-    return `${baseKey}-changelog-${hash}`;
+    return `${baseKey}-payload-${hash}`;
   }
 
   resolveJoomlaVersions(envValue, localValue, configValue) {
@@ -252,6 +251,42 @@ class UpdateReleaseRegistrar {
     return key.split('.').reduce((value, segment) => (
       value && Object.prototype.hasOwnProperty.call(value, segment) ? value[segment] : null
     ), this.releaseConfig.config);
+  }
+
+  renderTemplate(template, version = this.getVersion()) {
+    if (!template) {
+      return null;
+    }
+    return String(template)
+      .replaceAll('{version}', version)
+      .replaceAll('{tag}', this.getTagName());
+  }
+
+  resolveIncludeDescription(envValue, localValue, configValue) {
+    if (envValue !== undefined && envValue !== null && envValue !== '') {
+      return this.parseBoolean(envValue, 'UPDATE_INCLUDE_DESCRIPTION');
+    }
+    if (localValue !== undefined && localValue !== null && localValue !== '') {
+      return this.parseBoolean(localValue, 'UPDATE_INCLUDE_DESCRIPTION');
+    }
+    if (typeof configValue === 'boolean') {
+      return configValue;
+    }
+    return true;
+  }
+
+  parseBoolean(value, variableName) {
+    if (typeof value === 'boolean') {
+      return value;
+    }
+    const normalized = String(value).trim().toLowerCase();
+    if (['true', '1', 'yes', 'on'].includes(normalized)) {
+      return true;
+    }
+    if (['false', '0', 'no', 'off'].includes(normalized)) {
+      return false;
+    }
+    throw new Error(`${variableName} must be a boolean value`);
   }
 
   async verifyFeed() {

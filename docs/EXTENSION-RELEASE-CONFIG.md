@@ -40,6 +40,7 @@ The loader rejects sensitive-looking key names inside `release-config.json`.
   "release": {
     "joomlaVersions": ["4", "5", "6"],
     "phpMinimum": "8.1",
+    "includeDescription": true,
     "infoUrl": {
       "template": "https://github.com/acme/example/releases/tag/{tag}",
       "title": "Release notes {version}"
@@ -52,6 +53,10 @@ Supported placeholders:
 
 - `{tag}`
 - `{version}`
+
+`release.includeDescription` controls whether `register-update-release.js` sends
+the GitHub release body as `<description>` in `updates.xml`. Set it to `false`
+to omit that XML tag.
 
 ## Resolution order
 
