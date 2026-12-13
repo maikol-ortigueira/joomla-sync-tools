@@ -229,16 +229,20 @@ node scripts/register-update-release.js
 Required workflow secrets and variables:
 
 ```text
-UPDATES_SERVER_URL
 UPDATES_SERVER_API_TOKEN
-UPDATES_EXTENSION_SLUG
+PROJECT_WORKSPACE
 ```
 
-The release creator uploads ZIPs using only their basename. The registrar derives the package name from `UPDATES_EXTENSION_SLUG` and the tag. For example, tag `v1.2.3` and slug `example-extension` require exactly one `pkg_example-extension.v1.2.3.zip` asset. For compatibility with existing releases, GitHub-renamed names such as `packages.pkg_example-extension.v1.2.3.zip` are also accepted. The registrar then calls the administrative API with an idempotency key and verifies that the generated feed contains the new version.
+The release creator uploads ZIPs using only their basename. The registrar reads
+non-sensitive metadata from each extension's `release-config.json` and derives
+the expected package name from `updateServer.extensionSlug` and the tag. For
+compatibility with existing releases, GitHub-renamed names such as
+`packages.pkg_example-extension.v1.2.3.zip` are also accepted.
 
 The registrar reads GitHub's `asset.digest`, converts `sha256:<hash>` into `sha256`, and sends it to the update server. The generated feed contains `<sha256>...</sha256>`, allowing Joomla to validate the downloaded ZIP and avoid the missing-checksum warning.
 
-Set the optional GitHub Actions variable `JOOMLA_UPDATE_VERSIONS` to override compatibility, for example `4,5,6` or `5`. If it is not defined, the registrar reads the value from the process environment and finally uses `4,5,6` as its default.
+Set optional workflow overrides only when needed. If not defined, the registrar
+reads values from `release-config.json` and then applies internal defaults.
 
 Additional optional variables:
 
@@ -249,6 +253,7 @@ UPDATE_INFO_URL=https://updates.example.com/releases/{version}
 UPDATE_INFO_URL_TITLE=Release notes
 PROJECT_WORKSPACE=/path/to/joomla_extensions
 UPDATES_EXTENSION_TYPE=package
+UPDATES_CONFIG_FILE=packages/ortentrenamientos/release-config.json
 UPDATE_CHANGELOG_FILE=
 ```
 
@@ -276,6 +281,9 @@ The server exposes the accumulated history at
 `/joomla/{extension}/changelog.xml` and adds `<changelogurl>` to every update
 entry. See [CHANGELOG-GUIDE.md](CHANGELOG-GUIDE.md) for the full
 format and supported categories.
+
+See [EXTENSION-RELEASE-CONFIG.md](EXTENSION-RELEASE-CONFIG.md) for the JSON
+schema, discovery rules, and migration from repository variables.
 
 ### Create a license
 

@@ -8,6 +8,7 @@ const {
   resolveChangelogForVersion,
   resolveChangelogPath
 } = require('../lib/update-server/changelog');
+const { loadReleaseConfig } = require('../lib/update-server/release-config');
 
 class UpdateReleaseRegistrar {
   constructor(env = process.env, fetchImpl = fetch) {
@@ -17,24 +18,57 @@ class UpdateReleaseRegistrar {
     const localEnv = env === process.env && fs.existsSync(envFile)
       ? dotenv.parse(fs.readFileSync(envFile))
       : {};
-    this.serverUrl = (env.UPDATES_SERVER_URL || '').replace(/\/$/, '');
-    this.serverToken = env.UPDATES_SERVER_API_TOKEN || '';
-    this.extensionSlug = env.UPDATES_EXTENSION_SLUG || '';
-    this.extensionType = env.UPDATES_EXTENSION_TYPE || localEnv.UPDATES_EXTENSION_TYPE || 'package';
     this.projectWorkspace = env.PROJECT_WORKSPACE || localEnv.PROJECT_WORKSPACE || '';
+    this.configFileOverride = env.UPDATES_CONFIG_FILE || localEnv.UPDATES_CONFIG_FILE || '';
+    this.releaseConfig = loadReleaseConfig({
+      workspace: this.projectWorkspace,
+      override: this.configFileOverride,
+      extensionSlug: env.UPDATES_EXTENSION_SLUG || localEnv.UPDATES_EXTENSION_SLUG || '',
+      extensionType: env.UPDATES_EXTENSION_TYPE || localEnv.UPDATES_EXTENSION_TYPE || 'package'
+    });
+
+    this.serverUrl = (
+      env.UPDATES_SERVER_URL
+      || localEnv.UPDATES_SERVER_URL
+      || this.releaseConfigValue('updateServer.url')
+      || ''
+    ).replace(/\/$/, '');
+    this.serverToken = env.UPDATES_SERVER_API_TOKEN || '';
+    this.extensionSlug = (
+      env.UPDATES_EXTENSION_SLUG
+      || localEnv.UPDATES_EXTENSION_SLUG
+      || this.releaseConfigValue('updateServer.extensionSlug')
+      || ''
+    );
+    this.extensionType = (
+      env.UPDATES_EXTENSION_TYPE
+      || localEnv.UPDATES_EXTENSION_TYPE
+      || this.releaseConfigValue('updateServer.extensionType')
+      || 'package'
+    );
     this.changelogFileOverride = env.UPDATE_CHANGELOG_FILE || localEnv.UPDATE_CHANGELOG_FILE || '';
     this.repository = env.GITHUB_REPOSITORY || '';
     this.githubToken = env.GITHUB_TOKEN || '';
     this.ref = env.GITHUB_REF || '';
-    this.joomlaVersions = (env.JOOMLA_UPDATE_VERSIONS || localEnv.JOOMLA_UPDATE_VERSIONS || '4,5,6')
-      .split(',')
-      .map((version) => version.trim())
-      .filter(Boolean);
+    this.joomlaVersions = this.resolveJoomlaVersions(
+      env.JOOMLA_UPDATE_VERSIONS,
+      localEnv.JOOMLA_UPDATE_VERSIONS,
+      this.releaseConfigValue('release.joomlaVersions')
+    );
     this.stabilityOverride = (env.UPDATE_STABILITY || localEnv.UPDATE_STABILITY || '').trim().toLowerCase() || null;
     this.stability = this.stabilityOverride || 'stable';
-    this.phpMinimum = env.PHP_MINIMUM || localEnv.PHP_MINIMUM || '';
-    this.infoUrlTemplate = env.UPDATE_INFO_URL || localEnv.UPDATE_INFO_URL || '';
-    this.infoUrlTitle = env.UPDATE_INFO_URL_TITLE || localEnv.UPDATE_INFO_URL_TITLE || '';
+    this.phpMinimum = env.PHP_MINIMUM
+      || localEnv.PHP_MINIMUM
+      || this.releaseConfigValue('release.phpMinimum')
+      || '';
+    this.infoUrlTemplate = env.UPDATE_INFO_URL
+      || localEnv.UPDATE_INFO_URL
+      || this.releaseConfigValue('release.infoUrlTemplate')
+      || '';
+    this.infoUrlTitle = env.UPDATE_INFO_URL_TITLE
+      || localEnv.UPDATE_INFO_URL_TITLE
+      || this.releaseConfigValue('release.infoUrlTitle')
+      || '';
   }
 
   validate() {
@@ -59,6 +93,9 @@ class UpdateReleaseRegistrar {
     console.log(`   Tag: ${this.getTagName()}`);
     console.log(`   Version: ${this.getVersion()}`);
     console.log(`   Stability: ${stability}${this.stabilityOverride ? ' (manual)' : ' (auto-detected)'}`);
+    if (this.releaseConfig && this.releaseConfig.filePath) {
+      console.log(`   Release config: ${this.releaseConfig.filePath}`);
+    }
   }
 
   getTagName() {
@@ -196,6 +233,25 @@ class UpdateReleaseRegistrar {
       .digest('hex')
       .slice(0, 12);
     return `${baseKey}-changelog-${hash}`;
+  }
+
+  resolveJoomlaVersions(envValue, localValue, configValue) {
+    if (Array.isArray(configValue) && !envValue && !localValue) {
+      return configValue.map(String);
+    }
+    return (envValue || localValue || '4,5,6')
+      .split(',')
+      .map((version) => version.trim())
+      .filter(Boolean);
+  }
+
+  releaseConfigValue(key) {
+    if (!this.releaseConfig) {
+      return null;
+    }
+    return key.split('.').reduce((value, segment) => (
+      value && Object.prototype.hasOwnProperty.call(value, segment) ? value[segment] : null
+    ), this.releaseConfig.config);
   }
 
   async verifyFeed() {

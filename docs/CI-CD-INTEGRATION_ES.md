@@ -113,6 +113,10 @@ Mantén un `changelog.md` junto al manifiesto de cada extensión. Pasa
 notas de la versión base salvo que exista una sección específica. Consulta la
 [Guía de Changelog](CHANGELOG-GUIDE.md).
 
+Guarda la configuración no sensible del update server en `release-config.json`
+por extensión. Mantén únicamente secretos en GitHub Secrets. Consulta
+[Configuración de release por extensión](EXTENSION-RELEASE-CONFIG.md).
+
 ### Configuración Manual
 
 El archivo de workflow ya está creado en `.github/workflows/release.yml`. No se requiere configuración adicional más allá de la configuración estándar del proyecto.
@@ -133,7 +137,7 @@ El workflow se ejecuta cuando:
 ### Pasos del Workflow
 
 1. **Checkout**: Clona el repositorio con historial completo
-2. **Setup Node.js**: Instala Node.js 18 con caché de npm
+2. **Setup Node.js**: Instala Node.js 22 con caché de npm
 3. **Instalar Dependencias**: Ejecuta `npm install --production`
 4. **Empaquetar Extensiones**: Ejecuta `npm run package` para generar ZIPs
 5. **Crear Release**: Ejecuta `create-release.js` para crear el release en GitHub

@@ -1,0 +1,79 @@
+# Extension Release Config
+
+`release-config.json` stores non-sensitive release metadata next to each
+extension manifest.
+
+## Location
+
+Examples:
+
+```text
+packages/ortentrenamientos/release-config.json
+components/example/release-config.json
+plugins/system/example/release-config.json
+```
+
+## Purpose
+
+Move public settings out of repository variables while keeping secrets in GitHub
+Secrets.
+
+## Secrets policy
+
+Keep these in GitHub Secrets only:
+
+- `UPDATES_SERVER_API_TOKEN`
+- `GITHUB_TOKEN`
+- Any credential, token, password, key, or authorization value
+
+The loader rejects sensitive-looking key names inside `release-config.json`.
+
+## JSON format
+
+```json
+{
+  "updateServer": {
+    "url": "https://updates.example.com",
+    "extensionSlug": "example-extension",
+    "extensionType": "package"
+  },
+  "release": {
+    "joomlaVersions": ["4", "5", "6"],
+    "phpMinimum": "8.1",
+    "infoUrl": {
+      "template": "https://github.com/acme/example/releases/tag/{tag}",
+      "title": "Release notes {version}"
+    }
+  }
+}
+```
+
+Supported placeholders:
+
+- `{tag}`
+- `{version}`
+
+## Resolution order
+
+For each value used by `register-update-release.js`:
+
+1. Environment variables (or local `.env`)
+2. `release-config.json`
+3. Internal defaults
+
+## File discovery
+
+By default, the registrar discovers one `release-config.json` in
+`PROJECT_WORKSPACE` based on extension type/slug.  
+For multi-extension repositories, set:
+
+```text
+UPDATES_CONFIG_FILE=packages/ortentrenamientos/release-config.json
+```
+
+Relative paths are resolved from `PROJECT_WORKSPACE`.
+
+## Packaging
+
+`release-config.json` and `changelog.md` are excluded from generated ZIP
+artifacts automatically.

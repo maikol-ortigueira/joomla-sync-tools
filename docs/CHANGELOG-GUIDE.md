@@ -12,6 +12,8 @@ PROJECT_WORKSPACE/
 
 The same rule applies to components, modules, plugins, templates, libraries, and
 files. This keeps the release notes owned by the extension they describe.
+Store non-sensitive update-server metadata in `release-config.json` in the same
+folder. See [EXTENSION-RELEASE-CONFIG.md](EXTENSION-RELEASE-CONFIG.md).
 
 ## Markdown format
 
@@ -100,6 +102,9 @@ UPDATE_CHANGELOG_FILE=packages/ortentrenamientos/changelog.md
 If no changelog file exists, existing projects continue to register releases
 without changelog. Once the file exists, it is validated strictly and must
 contain either the exact release version or its base version.
+
+`changelog.md` and `release-config.json` are excluded from generated ZIP
+artifacts automatically.
 
 ## Generated Joomla endpoints
 

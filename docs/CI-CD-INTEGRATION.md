@@ -113,6 +113,10 @@ Keep a `changelog.md` next to each extension manifest. Pass
 version's notes unless an exact prerelease section exists. See the
 [Joomla Update Changelog Guide](CHANGELOG-GUIDE.md).
 
+Keep non-sensitive update-server settings in extension-local
+`release-config.json` files. Keep only secrets in GitHub Secrets. See
+[Extension Release Config](EXTENSION-RELEASE-CONFIG.md).
+
 ### Manual Setup
 
 The workflow file is already created at `.github/workflows/release.yml`. No additional setup is required beyond the standard project configuration.
@@ -133,7 +137,7 @@ The workflow runs on:
 ### Workflow Steps
 
 1. **Checkout**: Clones repository with full history
-2. **Setup Node.js**: Installs Node.js 18 with npm cache
+2. **Setup Node.js**: Installs Node.js 22 with npm cache
 3. **Install Dependencies**: Runs `npm install --production`
 4. **Package Extensions**: Runs `npm run package` to generate ZIPs
 5. **Create Release**: Runs `create-release.js` to create GitHub release

@@ -373,7 +373,9 @@ class PackageManager {
       '*.log',
       '*.bak',
       '.gitignore',
-      '.DS_Store'
+      '.DS_Store',
+      'changelog.md',
+      'release-config.json'
     ];
 
     if (!ignorePatterns || ignorePatterns.length === 0) {
@@ -383,9 +385,19 @@ class PackageManager {
     const userPatterns = ignorePatterns
       .map(p => p.trim())
       .filter(p => p)
-      .map(p => p.endsWith('/**') ? p : `${p}/**`);
+      .flatMap((pattern) => this.expandExcludePattern(pattern));
 
-    return [...defaults, ...userPatterns];
+    return [...new Set([...defaults, ...userPatterns])];
+  }
+
+  expandExcludePattern(pattern) {
+    if (!pattern) {
+      return [];
+    }
+    if (pattern.endsWith('/**') || pattern.includes('*') || pattern.includes('?')) {
+      return [pattern];
+    }
+    return [pattern, `${pattern}/**`];
   }
 
   /**
