@@ -63,6 +63,7 @@ test('registers the package asset and verifies the generated feed', async () => 
     'a'.repeat(64)
   );
   assert.equal(JSON.parse(requests[1].options.body).lengthBytes, 123456);
+  assert.equal(JSON.parse(requests[1].options.body).stability, 'stable');
 });
 
 test('fails instead of selecting an ambiguous asset', () => {
@@ -130,6 +131,43 @@ test('supports release metadata without requiring workflow variables', () => {
   assert.equal(registrar.phpMinimum, '8.1');
   assert.equal(registrar.stability, 'beta');
   assert.equal(registrar.infoUrlTemplate, 'https://updates.example.com/releases/{version}');
+});
+
+test('auto-detects stability from release tags', () => {
+  const detect = (tag) => new UpdateReleaseRegistrar(
+    { GITHUB_REF: `refs/tags/${tag}` },
+    async () => {}
+  ).detectStabilityFromTag();
+
+  assert.equal(detect('v1.6.8-rc.1'), 'rc');
+  assert.equal(detect('v1.6.8-RC.2'), 'rc');
+  assert.equal(detect('v1.6.8-rc1'), 'rc');
+  assert.equal(detect('v1.6.8-beta.2'), 'beta');
+  assert.equal(detect('v1.6.8-b.2'), 'beta');
+  assert.equal(detect('v1.6.8-alpha.1'), 'alpha');
+  assert.equal(detect('v1.6.8-a.1'), 'alpha');
+  assert.equal(detect('v1.6.8-dev.1'), 'dev');
+  assert.equal(detect('dev-feature-xyz'), 'dev');
+  assert.equal(detect('v1.6.8'), 'stable');
+});
+
+test('uses the manual stability override instead of tag detection', () => {
+  const registrar = new UpdateReleaseRegistrar({
+    GITHUB_REF: 'refs/tags/v1.6.8-rc.1',
+    UPDATE_STABILITY: ' ALPHA '
+  }, async () => {});
+
+  assert.equal(registrar.stabilityOverride, 'alpha');
+  assert.equal(registrar.resolveStability(), 'alpha');
+});
+
+test('rejects unsupported manual stability values', () => {
+  const registrar = new UpdateReleaseRegistrar({
+    GITHUB_REF: 'refs/tags/v1.6.8',
+    UPDATE_STABILITY: 'preview'
+  }, async () => {});
+
+  assert.throws(() => registrar.resolveStability(), /Invalid UPDATE_STABILITY/);
 });
 
 test('rejects unsupported or malformed GitHub digests', () => {

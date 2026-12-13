@@ -89,10 +89,24 @@ Usa versionado semántico para los tags:
 ```
 v1.0.0      (Mayor.Menor.Parche)
 v2.1.0
-v1.0.0-rc1  (Release candidate)
+v1.0.0-rc.1  (Candidato a release)
 ```
 
 El nombre del tag se usará como nombre del release y aparecerá en releases de GitHub.
+
+### Estabilidad del servidor de actualizaciones
+
+Al registrar un release con `register-update-release.js`, la estabilidad de Joomla se detecta automáticamente a partir del tag:
+
+| Tag | Estabilidad |
+|-----|-------------|
+| `v1.2.3` | `stable` |
+| `v1.2.3-rc.1` | `rc` |
+| `v1.2.3-beta.1` | `beta` |
+| `v1.2.3-alpha.1` | `alpha` |
+| `v1.2.3-dev.1` | `dev` |
+
+Configura `UPDATE_STABILITY` solo como override manual. Consulta la [Guía de Tags y Estabilidad](TAG-VERSIONING-GUIDE.md).
 
 ### Configuración Manual
 

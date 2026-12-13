@@ -22,7 +22,8 @@ class UpdateReleaseRegistrar {
       .split(',')
       .map((version) => version.trim())
       .filter(Boolean);
-    this.stability = env.UPDATE_STABILITY || localEnv.UPDATE_STABILITY || 'stable';
+    this.stabilityOverride = (env.UPDATE_STABILITY || localEnv.UPDATE_STABILITY || '').trim().toLowerCase() || null;
+    this.stability = this.stabilityOverride || 'stable';
     this.phpMinimum = env.PHP_MINIMUM || localEnv.PHP_MINIMUM || '';
     this.infoUrlTemplate = env.UPDATE_INFO_URL || localEnv.UPDATE_INFO_URL || '';
     this.infoUrlTitle = env.UPDATE_INFO_URL_TITLE || localEnv.UPDATE_INFO_URL_TITLE || '';
@@ -45,6 +46,11 @@ class UpdateReleaseRegistrar {
     if (missing.length) {
       throw new Error(`Missing required configuration: ${missing.join(', ')}`);
     }
+    const stability = this.resolveStability();
+    console.log('Release Tag Analysis:');
+    console.log(`   Tag: ${this.getTagName()}`);
+    console.log(`   Version: ${this.getVersion()}`);
+    console.log(`   Stability: ${stability}${this.stabilityOverride ? ' (manual)' : ' (auto-detected)'}`);
   }
 
   getTagName() {
@@ -57,6 +63,33 @@ class UpdateReleaseRegistrar {
       throw new Error(`Tag does not contain a supported version: ${this.getTagName()}`);
     }
     return version;
+  }
+
+  detectStabilityFromTag(tagName = this.getTagName()) {
+    const normalizedTag = String(tagName).toLowerCase();
+    if (/(?:^|[-.])rc(?:$|[.-]|\d)/.test(normalizedTag)) {
+      return 'rc';
+    }
+    if (/(?:^|[-.])(?:beta|b)(?:$|[.-]|\d)/.test(normalizedTag)) {
+      return 'beta';
+    }
+    if (/(?:^|[-.])(?:alpha|a)(?:$|[.-]|\d)/.test(normalizedTag)) {
+      return 'alpha';
+    }
+    if (normalizedTag.startsWith('dev-') || /(?:^|[-.])dev(?:$|[.-])/.test(normalizedTag)) {
+      return 'dev';
+    }
+    return 'stable';
+  }
+
+  resolveStability() {
+    if (!this.stabilityOverride) {
+      return this.detectStabilityFromTag();
+    }
+    if (!['stable', 'beta', 'rc', 'alpha', 'dev'].includes(this.stabilityOverride)) {
+      throw new Error(`Invalid UPDATE_STABILITY: ${this.stabilityOverride}`);
+    }
+    return this.stabilityOverride;
   }
 
   async getRelease() {
@@ -90,6 +123,7 @@ class UpdateReleaseRegistrar {
     const release = await this.getRelease();
     const asset = this.selectAsset(release);
     const version = this.getVersion();
+    const stability = this.resolveStability();
     const infoUrl = this.infoUrlTemplate
       ? this.infoUrlTemplate
         .replaceAll('{version}', version)
@@ -103,7 +137,7 @@ class UpdateReleaseRegistrar {
       description: release.body || '',
       joomlaVersions: this.joomlaVersions,
       lengthBytes: asset.size || null,
-      stability: this.stability,
+      stability,
       phpMinimum: this.phpMinimum || null,
       infoUrl,
       infoUrlTitle: this.infoUrlTitle || null,

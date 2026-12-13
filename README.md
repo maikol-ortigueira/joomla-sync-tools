@@ -279,6 +279,20 @@ env:
 
 Cuando añadas nuevas extensiones, solo necesitas editar estas variables.
 
+### Update release stability
+
+The update-server registrar detects Joomla stability from Git tags automatically:
+
+```text
+v1.2.3          -> stable
+v1.2.3-rc.1     -> rc
+v1.2.3-beta.1   -> beta
+v1.2.3-alpha.1  -> alpha
+v1.2.3-dev.1    -> dev
+```
+
+Use `UPDATE_STABILITY` only when a manual override is needed. See the [Tag and Update Stability Guide](docs/TAG-VERSIONING-GUIDE.md).
+
 ### Ver Documentación Completa
 
 - 📖 [CI-CD-SETUP.md](docs/CI-CD-SETUP.md) - Inglés
