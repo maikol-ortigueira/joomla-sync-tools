@@ -117,3 +117,38 @@ test('resolves an extension-local package changelog and supports overrides', () 
     fs.rmSync(workspace, { recursive: true });
   }
 });
+
+test('resolves a changelog from the configured extensionsRoot', () => {
+  const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'workspace-root-'));
+  try {
+    const packageDir = path.join(
+      workspace,
+      'joomla_extensions',
+      'packages',
+      'ortentrenamientos'
+    );
+    fs.mkdirSync(packageDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(workspace, 'extensions-config.json'),
+      JSON.stringify({
+        extensionsRoot: 'joomla_extensions',
+        paths: {
+          packagesDir: 'packages'
+        },
+        enabled: {
+          packages: ['ortentrenamientos']
+        }
+      }, null, 2)
+    );
+    const filePath = path.join(packageDir, 'changelog.md');
+    fs.writeFileSync(filePath, '## 1.6.9\n### Fix\n- Fixed workflow.\n');
+
+    assert.equal(resolveChangelogPath({
+      workspace,
+      extensionSlug: 'ortentrenamientos',
+      extensionType: 'package'
+    }), filePath);
+  } finally {
+    fs.rmSync(workspace, { recursive: true });
+  }
+});
