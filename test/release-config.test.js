@@ -111,3 +111,36 @@ test('fails on ambiguity, malformed config, and sensitive keys', () => {
     assert.throws(() => loadReleaseConfig({ workspace, override: malformedPath }), /sensitive key/);
   });
 });
+
+test('discovers release-config files inside extensionsRoot from extensions-config.json', () => {
+  withWorkspace((workspace) => {
+    const extensionsRoot = path.join(workspace, 'joomla_extensions');
+    const packagePath = path.join(extensionsRoot, 'packages', 'example-extension');
+    fs.mkdirSync(packagePath, { recursive: true });
+    fs.writeFileSync(
+      path.join(workspace, 'extensions-config.json'),
+      JSON.stringify({
+        projectName: 'example',
+        extensionsRoot: 'joomla_extensions',
+        paths: { packagesDir: 'packages' },
+        enabled: { packages: true }
+      }, null, 2)
+    );
+    const releaseConfigPath = path.join(packagePath, 'release-config.json');
+    fs.writeFileSync(releaseConfigPath, JSON.stringify({
+      updateServer: {
+        url: 'https://updates.example.com',
+        extensionSlug: 'example-extension',
+        extensionType: 'package'
+      }
+    }));
+
+    const resolved = resolveReleaseConfigPath({
+      workspace,
+      extensionSlug: 'example-extension',
+      extensionType: 'package'
+    });
+
+    assert.equal(resolved, releaseConfigPath);
+  });
+});

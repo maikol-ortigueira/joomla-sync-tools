@@ -53,21 +53,21 @@ npm install
 
 ### 2. Configurar tu proyecto
 
-Copiar la plantilla a tu proyecto Joomla:
+Copiar las plantillas a tu proyecto Joomla:
 
 ```bash
 cp /ruta/a/joomla-sync-tools/templates/.env.project-template /tu/proyecto/.env
+cp /ruta/a/joomla-sync-tools/templates/extensions-config.template.json /tu/proyecto/extensions-config.json
 ```
 
-Editar `.env` en tu proyecto:
+Editar `.env` solo con tu ruta local de Joomla:
 
 ```env
 JOOMLA_ROOT=/ruta/a/tu/joomla
-PROJECT_NAME=miextension
-COMPONENTS_DIR=components/miextension
-COMPONENTS_ENABLED=true
-# ... más opciones
 ```
+
+Editar `extensions-config.json` con la estructura de extensiones (rutas,
+elementos habilitados y opciones de empaquetado/sync).
 
 ### 3. Ejecutar sincronización
 
@@ -112,38 +112,24 @@ npm install
 
 ### Estructura del Archivo de Configuración
 
-El archivo `.env` contiene toda la configuración específica del proyecto:
+`extensions-config.json` contiene la configuración de estructura del proyecto y
+de empaquetado/sincronización. `.env` se usa solo para `JOOMLA_ROOT`.
 
-```env
-# Ruta de la instalación principal de Joomla
-JOOMLA_ROOT=/ruta/a/joomla
-
-# Identificador del proyecto
-PROJECT_NAME=miextension
-
-# Configuración de componentes
-COMPONENTS_DIR=components/miextension
-COMPONENTS_ENABLED=true
-
-# Configuración de módulos
-MODULES_DIR=modules/mimodulo
-MODULES_ENABLED=true
-
-# Configuración de plugins
-PLUGINS_DIR=plugins/miplugin
-PLUGINS_GROUP=content
-PLUGINS_ENABLED=true
-
-# Configuración de plantillas
-TEMPLATES_DIR=templates/miplantilla
-TEMPLATES_ENVIRONMENT=site
-TEMPLATES_ENABLED=true
-
-# Modo de sincronización: watch-sync, copy, o symlinks
-SYNC_MODE=watch-sync
-
-# Nivel de log: debug, info, warn, error
-LOG_LEVEL=info
+```json
+{
+  "projectName": "miextension",
+  "extensionsRoot": ".",
+  "paths": {
+    "componentsDir": "components/miextension",
+    "pluginsDir": "plugins",
+    "packagesDir": "packages"
+  },
+  "enabled": {
+    "components": true,
+    "plugins": true,
+    "packages": true
+  }
+}
 ```
 
 ### Comandos Disponibles
@@ -174,6 +160,7 @@ Documentación detallada de cada característica:
 - **[Guía de Integración CI/CD](docs/CI-CD-INTEGRATION_ES.md)** - Automatiza la creación de releases con GitHub Actions
 - **[Servidor de actualizaciones Joomla](docs/UPDATE_SERVER.md)** - Despliegue Docker, feeds, licencias y descargas privadas
 - **[Guía de Changelog de Joomla](docs/CHANGELOG-GUIDE.md)** - Changelogs Markdown por extensión y feeds XML
+- **[Configuración de extensiones](docs/EXTENSIONS-CONFIG.md)** - Rutas de extensiones y valores por defecto de sync/empaquetado
 - **[Configuración de release por extensión](docs/EXTENSION-RELEASE-CONFIG.md)** - Metadatos de release no sensibles por extensión
 - **[Ejemplos de Configuración](docs/CONFIGURATION_EXAMPLES.md)** - Ejemplos de configuración del mundo real
 - **[Integración con VS Code](docs/VS_CODE_INTEGRATION.md)** - Consejos para usar con VS Code

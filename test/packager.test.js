@@ -57,3 +57,17 @@ test('exclude matcher recognizes file names and directory globs', () => {
   assert.equal(packager.shouldExclude('pkg/logs/app.log', patterns), true);
   assert.equal(packager.shouldExclude('pkg/src/index.js', patterns), false);
 });
+
+test('resolves version from extensions-config.json', () => {
+  const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'packager-version-'));
+  try {
+    fs.writeFileSync(
+      path.join(workspace, 'extensions-config.json'),
+      JSON.stringify({ version: '2.5.0' }, null, 2)
+    );
+    const packager = new Packager(createLogger());
+    assert.equal(packager.resolveVersion(workspace), '2.5.0');
+  } finally {
+    fs.rmSync(workspace, { recursive: true });
+  }
+});

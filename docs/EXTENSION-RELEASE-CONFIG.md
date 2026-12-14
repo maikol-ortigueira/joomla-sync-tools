@@ -78,6 +78,9 @@ UPDATES_CONFIG_FILE=packages/ortentrenamientos/release-config.json
 
 Relative paths are resolved from `PROJECT_WORKSPACE`.
 
+If `PROJECT_WORKSPACE` contains `extensions-config.json`, discovery is scoped
+to `extensionsRoot` and configured extension directories.
+
 ## Packaging
 
 `release-config.json` and `changelog.md` are excluded from generated ZIP

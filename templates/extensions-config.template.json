@@ -1,0 +1,54 @@
+{
+  "$schema": "https://raw.githubusercontent.com/maikol-ortigueira/joomla-sync-tools/main/schemas/extensions-config.schema.json",
+  "projectName": "nombre-extension",
+  "version": "1.0.0",
+  "extensionsRoot": ".",
+  "paths": {
+    "componentsDir": "components/nombre-extension",
+    "modulesSiteDir": "modules/site",
+    "modulesAdminDir": "modules/admin",
+    "pluginsDir": "plugins",
+    "templatesSiteDir": "templates/site",
+    "templatesAdminDir": "templates/admin",
+    "librariesDir": "libraries",
+    "packagesDir": "packages",
+    "mediaDir": "media"
+  },
+  "enabled": {
+    "components": ["nombre-extension"],
+    "modules": {
+      "site": ["mod_mi_modulo"],
+      "admin": []
+    },
+    "plugins": {
+      "system": ["mi_plugin"],
+      "user": ["mi_user_plugin"]
+    },
+    "templates": {
+      "site": [],
+      "admin": []
+    },
+    "libraries": [],
+    "packages": ["nombre-extension"],
+    "media": false
+  },
+  "ignorePatterns": [
+    "node_modules",
+    "dist",
+    "build",
+    ".git",
+    ".env*",
+    "*.log",
+    "*.bak",
+    "package-lock.json"
+  ],
+  "sync": {
+    "autoSync": true,
+    "createBackups": false,
+    "backupDir": ".sync-backups"
+  },
+  "packaging": {
+    "outputDir": "releases",
+    "useVersion": true
+  }
+}

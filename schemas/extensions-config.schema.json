@@ -1,0 +1,162 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/maikol-ortigueira/joomla-sync-tools/main/schemas/extensions-config.schema.json",
+  "title": "Joomla Sync Tools extensions configuration",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "projectName": {
+      "type": "string"
+    },
+    "version": {
+      "type": "string"
+    },
+    "extensionsRoot": {
+      "type": "string"
+    },
+    "paths": {
+      "$ref": "#/$defs/paths"
+    },
+    "enabled": {
+      "$ref": "#/$defs/enabled"
+    },
+    "ignorePatterns": {
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "sync": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "autoSync": {
+          "type": "boolean"
+        },
+        "createBackups": {
+          "type": "boolean"
+        },
+        "backupDir": {
+          "type": "string"
+        }
+      }
+    },
+    "packaging": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "outputDir": {
+          "type": "string"
+        },
+        "useVersion": {
+          "type": "boolean"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "selection": {
+      "oneOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        }
+      ]
+    },
+    "paths": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "componentsDir": {
+          "type": "string"
+        },
+        "modulesSiteDir": {
+          "type": "string"
+        },
+        "modulesAdminDir": {
+          "type": "string"
+        },
+        "pluginsDir": {
+          "type": "string"
+        },
+        "templatesSiteDir": {
+          "type": "string"
+        },
+        "templatesAdminDir": {
+          "type": "string"
+        },
+        "librariesDir": {
+          "type": "string"
+        },
+        "packagesDir": {
+          "type": "string"
+        },
+        "mediaDir": {
+          "type": "string"
+        }
+      }
+    },
+    "enabled": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "components": {
+          "$ref": "#/$defs/selection"
+        },
+        "modules": {
+          "$ref": "#/$defs/contexts"
+        },
+        "plugins": {
+          "$ref": "#/$defs/pluginGroups"
+        },
+        "templates": {
+          "$ref": "#/$defs/contexts"
+        },
+        "libraries": {
+          "$ref": "#/$defs/selection"
+        },
+        "packages": {
+          "$ref": "#/$defs/selection"
+        },
+        "media": {
+          "$ref": "#/$defs/selection"
+        }
+      }
+    },
+    "contexts": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "site": {
+          "$ref": "#/$defs/selection"
+        },
+        "admin": {
+          "$ref": "#/$defs/selection"
+        }
+      }
+    },
+    "pluginGroups": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/selection"
+      }
+    }
+  }
+}

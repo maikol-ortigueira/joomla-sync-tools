@@ -8,6 +8,7 @@ const Logger = require('../lib/logger');
 const ConfigLoader = require('../lib/config-loader');
 const Packager = require('../lib/packager');
 const ManifestUpdater = require('../lib/manifest-updater');
+const { isExtensionSelected } = require('../lib/extensions-config');
 
 class PackageManager {
   constructor() {
@@ -38,7 +39,7 @@ class PackageManager {
 
       // Opciones de empaquetado
       const options = {
-        useManifestVersion: true,
+        useManifestVersion: this.config.projectConfig.packageUseVersion,
         excludePatterns: this.getExcludePatterns(),
         basePath: this.config.projectPath,
         organizeByType: true  // Organizar por tipo de extensión
@@ -99,7 +100,7 @@ class PackageManager {
       // FASE 5: Actualizar manifest del package automáticamente
       // ============================================================
       this.logger.section('FASE 5: Actualizando manifests');
-      await this.updatePackageManifest(outputDir);
+      await this.updatePackageManifest(outputDir, extensionResults);
 
       // ============================================================
       // Resumen final
@@ -256,7 +257,10 @@ class PackageManager {
     const projectPath = this.config.projectPath;
 
     // Componentes - es UN SOLO directorio
-    if (projectConfig.components.enabled && projectConfig.components.srcDir && fs.existsSync(projectConfig.components.srcDir)) {
+    if (projectConfig.components.enabled
+      && projectConfig.components.srcDir
+      && fs.existsSync(projectConfig.components.srcDir)
+      && isExtensionSelected(projectConfig.components.selection, path.basename(projectConfig.components.srcDir))) {
       dirs.push(projectConfig.components.srcDir);
     }
 
@@ -265,7 +269,8 @@ class PackageManager {
       const entries = fs.readdirSync(projectConfig.modules.site.srcDir);
       entries.forEach(entry => {
         const subPath = path.join(projectConfig.modules.site.srcDir, entry);
-        if (fs.statSync(subPath).isDirectory()) {
+        if (fs.statSync(subPath).isDirectory()
+          && isExtensionSelected(projectConfig.modules.site.selection, entry)) {
           dirs.push(subPath);
         }
       });
@@ -276,7 +281,8 @@ class PackageManager {
       const entries = fs.readdirSync(projectConfig.modules.admin.srcDir);
       entries.forEach(entry => {
         const subPath = path.join(projectConfig.modules.admin.srcDir, entry);
-        if (fs.statSync(subPath).isDirectory()) {
+        if (fs.statSync(subPath).isDirectory()
+          && isExtensionSelected(projectConfig.modules.admin.selection, entry)) {
           dirs.push(subPath);
         }
       });
@@ -292,7 +298,8 @@ class PackageManager {
         const plugins = fs.readdirSync(groupPath);
         plugins.forEach(plugin => {
           const pluginPath = path.join(groupPath, plugin);
-          if (fs.statSync(pluginPath).isDirectory()) {
+          if (fs.statSync(pluginPath).isDirectory()
+            && isExtensionSelected(projectConfig.plugins.selection, plugin, group)) {
             dirs.push(pluginPath);
           }
         });
@@ -304,7 +311,8 @@ class PackageManager {
       const entries = fs.readdirSync(projectConfig.templates.site.srcDir);
       entries.forEach(entry => {
         const subPath = path.join(projectConfig.templates.site.srcDir, entry);
-        if (fs.statSync(subPath).isDirectory()) {
+        if (fs.statSync(subPath).isDirectory()
+          && isExtensionSelected(projectConfig.templates.site.selection, entry)) {
           dirs.push(subPath);
         }
       });
@@ -315,7 +323,8 @@ class PackageManager {
       const entries = fs.readdirSync(projectConfig.templates.admin.srcDir);
       entries.forEach(entry => {
         const subPath = path.join(projectConfig.templates.admin.srcDir, entry);
-        if (fs.statSync(subPath).isDirectory()) {
+        if (fs.statSync(subPath).isDirectory()
+          && isExtensionSelected(projectConfig.templates.admin.selection, entry)) {
           dirs.push(subPath);
         }
       });
@@ -326,7 +335,8 @@ class PackageManager {
       const entries = fs.readdirSync(projectConfig.libraries.srcDir);
       entries.forEach(entry => {
         const subPath = path.join(projectConfig.libraries.srcDir, entry);
-        if (fs.statSync(subPath).isDirectory()) {
+        if (fs.statSync(subPath).isDirectory()
+          && isExtensionSelected(projectConfig.libraries.selection, entry)) {
           dirs.push(subPath);
         }
       });
@@ -350,7 +360,8 @@ class PackageManager {
       const entries = fs.readdirSync(projectConfig.packages.srcDir);
       entries.forEach(entry => {
         const subPath = path.join(projectConfig.packages.srcDir, entry);
-        if (fs.statSync(subPath).isDirectory()) {
+        if (fs.statSync(subPath).isDirectory()
+          && isExtensionSelected(projectConfig.packages.selection, entry)) {
           dirs.push(subPath);
         }
       });
@@ -531,7 +542,7 @@ class PackageManager {
   /**
    * Actualiza automáticamente el manifest del package con las versiones de los ZIPs
    */
-  async updatePackageManifest(outputDir) {
+  async updatePackageManifest(outputDir, extensionResults = []) {
     try {
       const manifestUpdater = new ManifestUpdater(this.logger);
       
@@ -547,11 +558,21 @@ class PackageManager {
       this.logger.info(`Manifest: ${path.relative(this.config.projectPath, manifestPath)}`);
       this.logger.info(`Releases: ${outputDir}`);
 
-      // NOTA: NO llamamos a updateManifestWithZipVersions
-      // El manifest en el ZIP se genera con wildcards reemplazados durante el empaquetado
-      // El archivo en el repositorio debe mantener los wildcards originales
+      const manifestEntries = manifestUpdater.buildManifestEntriesFromPackages(extensionResults);
+      if (manifestEntries.length > 0) {
+        const manifestContent = await manifestUpdater.readManifest(manifestPath);
+        const syncResult = manifestUpdater.syncPackageManifestEntries(manifestContent, manifestEntries);
+        if (!syncResult.success) {
+          this.logger.warn(`No se pudo sincronizar entradas del manifest: ${syncResult.message}`);
+        } else {
+          await manifestUpdater.writeManifest(manifestPath, syncResult.updatedXml);
+          this.logger.success(`✓ ${syncResult.message}`);
+        }
+      } else {
+        this.logger.warn('No se generaron ZIPs de extensiones para sincronizar el manifest');
+      }
       
-      // Solo informar cuáles fueron los archivos generados
+      // Informar cuáles fueron los archivos generados
       const zipFiles = manifestUpdater.findAllZipFiles(outputDir);
       if (zipFiles.length > 0) {
         this.logger.success('✓ Archivos generados:');

@@ -78,7 +78,8 @@ releases/
 ### Prerequisites
 
 - GitHub repository with joomla-sync-tools configured
-- `.env` file properly configured with paths and package output directory
+- `extensions-config.json` in repository root (or custom path in workflow)
+- `.env` with `JOOMLA_ROOT` for local runs (CI creates it at runtime)
 - Valid manifest files for all extensions
 - Repository secrets configured (optional for GitHub Actions)
 
@@ -112,6 +113,9 @@ Keep a `changelog.md` next to each extension manifest. Pass
 `PROJECT_WORKSPACE` to the update release registrar; prereleases reuse the base
 version's notes unless an exact prerelease section exists. See the
 [Joomla Update Changelog Guide](CHANGELOG-GUIDE.md).
+
+`register-update-release.js` now scopes `release-config.json` discovery using
+`extensions-config.json` (`extensionsRoot` + configured extension directories).
 
 Keep non-sensitive update-server settings in extension-local
 `release-config.json` files. Keep only secrets in GitHub Secrets. See

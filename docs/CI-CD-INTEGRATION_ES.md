@@ -78,7 +78,8 @@ releases/
 ### Requisitos Previos
 
 - Repositorio GitHub con joomla-sync-tools configurado
-- Archivo `.env` correctamente configurado con rutas y directorio de salida
+- `extensions-config.json` en la raíz del repositorio (o ruta personalizada en el workflow)
+- Archivo `.env` con `JOOMLA_ROOT` para ejecución local (CI lo genera en runtime)
 - Archivos de manifiesto válidos para todas las extensiones
 - Secretos del repositorio configurados (opcional para GitHub Actions)
 
@@ -116,6 +117,9 @@ notas de la versión base salvo que exista una sección específica. Consulta la
 Guarda la configuración no sensible del update server en `release-config.json`
 por extensión. Mantén únicamente secretos en GitHub Secrets. Consulta
 [Configuración de release por extensión](EXTENSION-RELEASE-CONFIG.md).
+
+`register-update-release.js` limita la búsqueda de `release-config.json`
+usando `extensions-config.json` (`extensionsRoot` + rutas de extensiones).
 
 ### Configuración Manual
 

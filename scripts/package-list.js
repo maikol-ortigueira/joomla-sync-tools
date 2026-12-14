@@ -7,6 +7,7 @@ const fs = require('fs');
 const Logger = require('../lib/logger');
 const ConfigLoader = require('../lib/config-loader');
 const Packager = require('../lib/packager');
+const { isExtensionSelected } = require('../lib/extensions-config');
 
 class PackageListManager {
   constructor() {
@@ -50,7 +51,10 @@ class PackageListManager {
     const packager = new Packager(this.logger);
 
     // Componentes - UN SOLO
-    if (projectConfig.components.enabled && projectConfig.components.srcDir && fs.existsSync(projectConfig.components.srcDir)) {
+    if (projectConfig.components.enabled
+      && projectConfig.components.srcDir
+      && fs.existsSync(projectConfig.components.srcDir)
+      && isExtensionSelected(projectConfig.components.selection, path.basename(projectConfig.components.srcDir))) {
       this.addExtensionInfo(extensions, 'component', path.basename(projectConfig.components.srcDir), projectConfig.components.srcDir, packager);
     }
 
@@ -59,7 +63,8 @@ class PackageListManager {
       const entries = fs.readdirSync(projectConfig.modules.site.srcDir);
       entries.forEach(entry => {
         const subPath = path.join(projectConfig.modules.site.srcDir, entry);
-        if (fs.statSync(subPath).isDirectory()) {
+        if (fs.statSync(subPath).isDirectory()
+          && isExtensionSelected(projectConfig.modules.site.selection, entry)) {
           this.addExtensionInfo(extensions, 'module-site', entry, subPath, packager);
         }
       });
@@ -70,7 +75,8 @@ class PackageListManager {
       const entries = fs.readdirSync(projectConfig.modules.admin.srcDir);
       entries.forEach(entry => {
         const subPath = path.join(projectConfig.modules.admin.srcDir, entry);
-        if (fs.statSync(subPath).isDirectory()) {
+        if (fs.statSync(subPath).isDirectory()
+          && isExtensionSelected(projectConfig.modules.admin.selection, entry)) {
           this.addExtensionInfo(extensions, 'module-admin', entry, subPath, packager);
         }
       });
@@ -86,7 +92,8 @@ class PackageListManager {
         const plugins = fs.readdirSync(groupPath);
         plugins.forEach(plugin => {
           const pluginPath = path.join(groupPath, plugin);
-          if (fs.statSync(pluginPath).isDirectory()) {
+          if (fs.statSync(pluginPath).isDirectory()
+            && isExtensionSelected(projectConfig.plugins.selection, plugin, group)) {
             this.addExtensionInfo(extensions, `plugin-${group}`, plugin, pluginPath, packager);
           }
         });
@@ -98,7 +105,8 @@ class PackageListManager {
       const entries = fs.readdirSync(projectConfig.templates.site.srcDir);
       entries.forEach(entry => {
         const subPath = path.join(projectConfig.templates.site.srcDir, entry);
-        if (fs.statSync(subPath).isDirectory()) {
+        if (fs.statSync(subPath).isDirectory()
+          && isExtensionSelected(projectConfig.templates.site.selection, entry)) {
           this.addExtensionInfo(extensions, 'template-site', entry, subPath, packager);
         }
       });
@@ -109,7 +117,8 @@ class PackageListManager {
       const entries = fs.readdirSync(projectConfig.templates.admin.srcDir);
       entries.forEach(entry => {
         const subPath = path.join(projectConfig.templates.admin.srcDir, entry);
-        if (fs.statSync(subPath).isDirectory()) {
+        if (fs.statSync(subPath).isDirectory()
+          && isExtensionSelected(projectConfig.templates.admin.selection, entry)) {
           this.addExtensionInfo(extensions, 'template-admin', entry, subPath, packager);
         }
       });
@@ -120,7 +129,8 @@ class PackageListManager {
       const entries = fs.readdirSync(projectConfig.libraries.srcDir);
       entries.forEach(entry => {
         const subPath = path.join(projectConfig.libraries.srcDir, entry);
-        if (fs.statSync(subPath).isDirectory()) {
+        if (fs.statSync(subPath).isDirectory()
+          && isExtensionSelected(projectConfig.libraries.selection, entry)) {
           this.addExtensionInfo(extensions, 'library', entry, subPath, packager);
         }
       });
@@ -131,7 +141,8 @@ class PackageListManager {
       const entries = fs.readdirSync(projectConfig.packages.srcDir);
       entries.forEach(entry => {
         const subPath = path.join(projectConfig.packages.srcDir, entry);
-        if (fs.statSync(subPath).isDirectory()) {
+        if (fs.statSync(subPath).isDirectory()
+          && isExtensionSelected(projectConfig.packages.selection, entry)) {
           this.addExtensionInfo(extensions, 'package', entry, subPath, packager);
         }
       });

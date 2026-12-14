@@ -13,7 +13,7 @@ class CICDSetup {
   }
 
   question(query) {
-    return new Promise(resolve => this.rl.question(query, resolve));
+    return new Promise((resolve) => this.rl.question(query, resolve));
   }
 
   async run() {
@@ -21,119 +21,77 @@ class CICDSetup {
     console.log('='.repeat(60));
 
     try {
-      // Obtener información del proyecto
-      const projectName = await this.question('📝 Nombre del proyecto (ej: mi_proyecto): ');
-      const owner = await this.question('👤 Propietario del repositorio (ej: tu_usuario): ');
-      const repo = await this.question('📦 Nombre del repositorio (ej: mi_proyecto): ');
+      const projectName = (await this.question('📝 Nombre del proyecto (ej: mi_proyecto): ')).trim();
+      const extensionsRoot = (await this.question('📁 Carpeta de extensiones relativa al repo [.] : ')).trim() || '.';
 
-      console.log('\n📋 Extensiones del proyecto\n');
+      const componentsDir = (await this.question('🔷 COMPONENTS_DIR (ej: components/mi_proyecto): ')).trim() || `components/${projectName}`;
+      const pluginsDir = (await this.question('🔌 PLUGINS_DIR [plugins]: ')).trim() || 'plugins';
+      const modulesSiteDir = (await this.question('📦 MODULES_SITE_DIR [modules/site]: ')).trim() || 'modules/site';
+      const modulesAdminDir = (await this.question('📦 MODULES_ADMIN_DIR [modules/admin]: ')).trim() || 'modules/admin';
+      const templatesSiteDir = (await this.question('🎨 TEMPLATES_SITE_DIR [templates/site]: ')).trim() || 'templates/site';
+      const templatesAdminDir = (await this.question('🎨 TEMPLATES_ADMIN_DIR [templates/admin]: ')).trim() || 'templates/admin';
+      const librariesDir = (await this.question('📚 LIBRARIES_DIR [libraries]: ')).trim() || 'libraries';
+      const packagesDir = (await this.question('📋 PACKAGES_DIR [packages]: ')).trim() || 'packages';
+      const mediaDir = (await this.question('🖼️ MEDIA_DIR [media]: ')).trim() || 'media';
 
-      // Componentes
-      const components = await this.question('🔷 Componentes (nombre_carpeta,nombre_en_manifest - vacío si no): ');
+      const workflowTemplate = fs.readFileSync(
+        path.join(__dirname, '../templates/release.yml.template'),
+        'utf8'
+      );
+      const extensionsTemplatePath = path.join(__dirname, '../templates/extensions-config.template.json');
+      const extensionsTemplate = JSON.parse(fs.readFileSync(extensionsTemplatePath, 'utf8'));
 
-      // Plugins
-      console.log('  Formato: grupo:nombre_carpeta,nombre_en_manifest');
-      console.log('  Ejemplo: system:mi_plugin,plg_system_mi_plugin');
-      console.log('  Múltiples: separar por |');
-      const plugins = await this.question('🔌 Plugins (vacío si no): ');
+      const extensionsConfig = {
+        ...extensionsTemplate,
+        projectName: projectName || extensionsTemplate.projectName,
+        extensionsRoot,
+        paths: {
+          ...extensionsTemplate.paths,
+          componentsDir,
+          pluginsDir,
+          modulesSiteDir,
+          modulesAdminDir,
+          templatesSiteDir,
+          templatesAdminDir,
+          librariesDir,
+          packagesDir,
+          mediaDir
+        }
+      };
 
-      // Módulos
-      const modulesSite = await this.question('📦 Módulos Frontend (nombre_carpeta - vacío si no): ');
-      const modulesAdmin = await this.question('📦 Módulos Backend (nombre_carpeta - vacío si no): ');
+      this.saveFile('.github/workflows/release.yml', workflowTemplate);
+      this.saveFile('extensions-config.json', `${JSON.stringify(extensionsConfig, null, 2)}\n`);
 
-      // Templates
-      const templatesSite = await this.question('🎨 Templates Frontend (nombre_carpeta - vacío si no): ');
-      const templatesAdmin = await this.question('🎨 Templates Backend (nombre_carpeta - vacío si no): ');
-
-      // Librerías
-      const libraries = await this.question('📚 Librerías (nombre_carpeta - vacío si no): ');
-
-      // Package
-      const hasPackage = await this.question('📋 ¿Tiene package/distribución? (s/n): ');
-      let packageConfig = '';
-      if (hasPackage.toLowerCase() === 's' || hasPackage.toLowerCase() === 'y') {
-        packageConfig = await this.question('  Nombre package (carpeta,nombre_en_manifest): ');
-      }
-
-      // Generar configuración
-      const config = this.generateConfig({
-        projectName,
-        owner,
-        repo,
-        components,
-        plugins,
-        modulesSite,
-        modulesAdmin,
-        templatesSite,
-        templatesAdmin,
-        libraries,
-        packageConfig
-      });
-
-      // Guardar archivo
-      this.saveWorkflow(config);
+      const envTemplatePath = path.join(__dirname, '../templates/.env.project-template');
+      const envTemplate = fs.readFileSync(envTemplatePath, 'utf8');
+      this.saveFile('.env', envTemplate);
 
       console.log('\n✅ Configuración completada!\n');
-      console.log('📄 Archivo generado: .github/workflows/release.yml\n');
-      console.log('📌 Próximos pasos:');
-      console.log('   1. git add .github/');
-      console.log('   2. git commit -m "ci: Configurar GitHub Actions CI/CD"');
-      console.log('   3. git push');
-      console.log('   4. git tag vX.X.X && git push origin vX.X.X\n');
-
-    } catch (err) {
-      console.error('❌ Error:', err.message);
-      process.exit(1);
+      console.log('📄 Archivos generados:');
+      console.log('   - .github/workflows/release.yml');
+      console.log('   - extensions-config.json');
+      console.log('   - .env');
+      console.log('\n📌 Próximos pasos:');
+      console.log('   1. Editar .env y definir JOOMLA_ROOT');
+      console.log('   2. Revisar extensions-config.json');
+      console.log('   3. git add .github/workflows/release.yml extensions-config.json .env');
+      console.log('   4. git commit -m "ci: Configurar pipeline de release"');
+    } catch (error) {
+      console.error(`❌ Error: ${error.message}`);
+      process.exitCode = 1;
     } finally {
       this.rl.close();
     }
   }
 
-  generateConfig(input) {
-    const template = fs.readFileSync(
-      path.join(__dirname, '../templates/release.yml.template'),
-      'utf8'
-    );
-
-    // Reemplazar variables
-    let config = template;
-    
-    config = config.replace('PROJECT_NAME: "mi_proyecto"', `PROJECT_NAME: "${input.projectName}"`);
-    config = config.replace('OWNER: "tu_usuario"', `OWNER: "${input.owner}"`);
-    config = config.replace('REPO: "mi_proyecto"', `REPO: "${input.repo}"`);
-    
-    config = config.replace('COMPONENTS: "mi_componente,com_mi_componente"', `COMPONENTS: "${input.components || ''}"`);
-    config = config.replace('PLUGINS: "system:mi_plugin,plg_system_mi_plugin"', `PLUGINS: "${input.plugins || ''}"`);
-    
-    config = config.replace('MODULES_SITE: ""', `MODULES_SITE: "${input.modulesSite || ''}"`);
-    config = config.replace('MODULES_ADMIN: ""', `MODULES_ADMIN: "${input.modulesAdmin || ''}"`);
-    
-    config = config.replace('TEMPLATES_SITE: ""', `TEMPLATES_SITE: "${input.templatesSite || ''}"`);
-    config = config.replace('TEMPLATES_ADMIN: ""', `TEMPLATES_ADMIN: "${input.templatesAdmin || ''}"`);
-    
-    config = config.replace('LIBRARIES: ""', `LIBRARIES: "${input.libraries || ''}"`);
-    config = config.replace('PACKAGE: "mi_proyecto,pkg_mi_proyecto"', `PACKAGE: "${input.packageConfig || ''}"`);
-
-    return config;
-  }
-
-  saveWorkflow(config) {
-    const workflowDir = path.join(process.cwd(), '.github', 'workflows');
-    const workflowFile = path.join(workflowDir, 'release.yml');
-
-    // Crear directorio si no existe
-    if (!fs.existsSync(workflowDir)) {
-      fs.mkdirSync(workflowDir, { recursive: true });
-    }
-
-    // Guardar archivo
-    fs.writeFileSync(workflowFile, config, 'utf8');
-    console.log(`✅ Archivo guardado: ${workflowFile}`);
+  saveFile(relativePath, content) {
+    const filePath = path.join(process.cwd(), relativePath);
+    fs.mkdirSync(path.dirname(filePath), { recursive: true });
+    fs.writeFileSync(filePath, content, 'utf8');
+    console.log(`✅ Archivo guardado: ${filePath}`);
   }
 }
 
-const setup = new CICDSetup();
-setup.run().catch(err => {
-  console.error('❌ Error fatal:', err.message);
-  process.exit(1);
-});
+if (require.main === module) {
+  new CICDSetup().run();
+}
