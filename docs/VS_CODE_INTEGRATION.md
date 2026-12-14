@@ -68,6 +68,7 @@ Crear archivo `.vscode/tasks.json` en tu proyecto:
 ```
 
 **Uso en VS Code:**
+
 1. Presionar `Ctrl+Shift+P`
 2. Escribir "Tasks: Run Task"
 3. Seleccionar la tarea deseada
@@ -107,6 +108,42 @@ En la tarea:
       "activeOnStart": true,
       "beginsPattern": "^.*Sistema de vigilancia activo.*$",
       "endsPattern": "^never$"
+    }
+  }
+}
+```
+
+Si trabajas desde VS Code en Windows con proyectos montados en WSL (`\\wsl.localhost\...`), agrega `options.shell` en la task para forzar Bash y evitar que VS Code lance `CMD.EXE` en una ruta UNC:
+
+```json
+{
+  "label": "Start Sync",
+  "type": "shell",
+  "command": "npm",
+  "args": ["run", "sync"],
+  "options": {
+    "cwd": "${workspaceFolder:Joomla Sync}",
+    "shell": {
+      "executable": "/bin/bash",
+      "args": ["-lc"]
+    }
+  }
+}
+```
+
+Si además `npm` apunta a la instalación de Windows, ejecuta el script directo para evitar `npm run`:
+
+```json
+{
+  "label": "Start Sync",
+  "type": "shell",
+  "command": "node",
+  "args": ["scripts/sync.js"],
+  "options": {
+    "cwd": "${workspaceFolder:Joomla Sync}",
+    "shell": {
+      "executable": "/bin/bash",
+      "args": ["-lc"]
     }
   }
 }
@@ -176,6 +213,7 @@ Agregar a `.vscode/keybindings.json` (usuario o proyecto):
 ```
 
 **Uso:**
+
 - `Ctrl+Shift+J` - Iniciar vigilancia
 - `Ctrl+Shift+K` - Copia única
 
@@ -278,9 +316,7 @@ Crear `.vscode/settings.json` completo:
   "terminal.integrated.copyOnSelection": true,
 
   // PHP/Joomla
-  "intelephense.environment.includePaths": [
-    "/ruta/a/tu/joomla"
-  ],
+  "intelephense.environment.includePaths": ["/ruta/a/tu/joomla"],
   "intelephense.files.associations": ["*.php", "*.phtml"],
   "php.validate.executablePath": "/usr/bin/php",
 
@@ -359,6 +395,7 @@ En `.vscode/tasks.json`, agregar task que ejecute comando:
 ## Troubleshooting en VS Code
 
 ### Las tareas no aparecen
+
 ```bash
 # Verificar que el archivo .vscode/tasks.json existe
 ls -la .vscode/tasks.json
@@ -367,12 +404,14 @@ ls -la .vscode/tasks.json
 ```
 
 ### La sincronización no inicia automáticamente
+
 ```bash
 # Verificar que `runOn: folderOpen` está configurado
 # Verificar que el `cwd` apunta a ruta correcta
 ```
 
 ### Terminal se cierra inmediatamente
+
 ```json
 {
   "problemMatcher": {
@@ -415,16 +454,19 @@ Si tienes configurado el workspace de extension2joomla, puedes usar:
 ## Tips finales
 
 ✨ **Mejor integración:**
+
 - Usar `runOn: folderOpen` para auto-iniciar
 - Usar `isBackground: true` para no bloquear editor
 - Monitorear terminal integrada para ver cambios
 
 ⚡ **Productividad:**
+
 - Keybindings para acciones frecuentes
 - Status bar para visualizar estado
 - Watch mode para desarrollo activo
 
 🛡️ **Seguridad:**
+
 - `.gitignore` para `.env`
 - No commitar archivos sensibles
 - Usar `files.watcherExclude` para ignorar cambios
