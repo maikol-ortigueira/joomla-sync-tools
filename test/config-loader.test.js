@@ -18,7 +18,11 @@ function withWorkspace(callback) {
     return callback({ workspace, joomlaRoot });
   } finally {
     process.env.PROJECT_PATH = previous.PROJECT_PATH;
-    process.env.JOOMLA_ROOT = previous.JOOMLA_ROOT;
+      if (previous.JOOMLA_ROOT === undefined) {
+        delete process.env.JOOMLA_ROOT;
+      } else {
+        process.env.JOOMLA_ROOT = previous.JOOMLA_ROOT;
+      }
     fs.rmSync(workspace, { recursive: true });
     fs.rmSync(joomlaRoot, { recursive: true });
   }
@@ -91,5 +95,56 @@ test('filters sync mappings using named extension selections', () => {
     assert.ok(mappings.some((mapping) => mapping.src.includes(path.join('modules', 'site', 'included'))));
     assert.ok(mappings.some((mapping) => mapping.src.includes(path.join('plugins', 'system', 'included'))));
     assert.ok(!mappings.some((mapping) => mapping.src.includes('excluded')));
+  });
+});
+
+test('loads JOOMLA_ROOT from .env inside extensionsRoot for sync mappings', () => {
+  withWorkspace(({ workspace, joomlaRoot }) => {
+    const root = path.join(workspace, 'joomla_extensions');
+    const componentPath = path.join(root, 'components', 'example');
+    fs.mkdirSync(path.join(componentPath, 'site'), { recursive: true });
+    fs.writeFileSync(path.join(componentPath, 'site', 'src.php'), '<?php');
+    fs.writeFileSync(path.join(root, '.env'), `JOOMLA_ROOT=${joomlaRoot}\n`);
+    fs.writeFileSync(path.join(workspace, 'extensions-config.json'), JSON.stringify({
+      projectName: 'example',
+      extensionsRoot: 'joomla_extensions',
+      paths: {
+        componentsDir: 'components/example'
+      },
+      enabled: {
+        components: ['example']
+      }
+    }, null, 2));
+    delete process.env.JOOMLA_ROOT;
+
+    const config = new ConfigLoader(workspace);
+    const mappings = config.getMappings();
+
+    assert.equal(config.projectConfig.joomlaRoot, path.resolve(joomlaRoot));
+    assert.ok(mappings.some((mapping) => mapping.type === 'component-site'));
+  });
+});
+
+test('resolves repository root when PROJECT_PATH points to extensionsRoot', () => {
+  withWorkspace(({ workspace, joomlaRoot }) => {
+    const root = path.join(workspace, 'joomla_extensions');
+    fs.mkdirSync(root, { recursive: true });
+    fs.writeFileSync(path.join(root, '.env'), `JOOMLA_ROOT=${joomlaRoot}\n`);
+    fs.writeFileSync(path.join(workspace, 'extensions-config.json'), JSON.stringify({
+      projectName: 'example',
+      extensionsRoot: 'joomla_extensions',
+      enabled: {
+        components: false,
+        modules: { site: [], admin: [] },
+        plugins: {},
+        templates: { site: [], admin: [] }
+      }
+    }, null, 2));
+    process.env.PROJECT_PATH = root;
+    delete process.env.JOOMLA_ROOT;
+
+    const config = new ConfigLoader(root);
+    assert.equal(config.projectPath, workspace);
+    assert.equal(config.projectConfig.projectName, 'example');
   });
 });

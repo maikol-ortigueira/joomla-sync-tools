@@ -27,18 +27,42 @@ if [ ! -d "$PROJECT_PATH" ]; then
     exit 1
 fi
 
+# Si se indicó extensionsRoot, resolver la raíz del repositorio mediante extensions-config.json
+if [ -f "$PROJECT_PATH/extensions-config.json" ]; then
+    PROJECT_ROOT="$PROJECT_PATH"
+else
+    PROJECT_ROOT="$PROJECT_PATH"
+    while [ "$PROJECT_ROOT" != "/" ]; do
+        PROJECT_ROOT="$(dirname "$PROJECT_ROOT")"
+        if [ -f "$PROJECT_ROOT/extensions-config.json" ]; then
+            CONFIGURED_ROOT=$(node -e "const fs=require('fs'),p=require('path');const c=JSON.parse(fs.readFileSync(process.argv[1]));process.stdout.write(p.resolve(p.dirname(process.argv[1]), c.extensionsRoot || '.'))" "$PROJECT_ROOT/extensions-config.json")"
+            [ "$CONFIGURED_ROOT" = "$(cd "$PROJECT_PATH" && pwd)" ] && break
+        fi
+    done
+fi
+
+if [ ! -f "$PROJECT_ROOT/extensions-config.json" ]; then
+    PROJECT_ROOT="$PROJECT_PATH"
+fi
+
+ENV_PATH="$PROJECT_ROOT/.env"
+if [ ! -f "$ENV_PATH" ] && [ -f "$PROJECT_PATH/.env" ]; then
+    ENV_PATH="$PROJECT_PATH/.env"
+fi
+
 # Validar que tiene .env
-if [ ! -f "$PROJECT_PATH/.env" ]; then
+if [ ! -f "$ENV_PATH" ]; then
     echo -e "${YELLOW}⚠️  El proyecto no tiene .env${NC}"
     read -p "¿Deseas crear uno basado en la plantilla? (s/n): " CREATE_ENV
     
     if [ "$CREATE_ENV" = "s" ]; then
-        cp "$TEMPLATE_FILE" "$PROJECT_PATH/.env"
-        echo -e "${GREEN}✓ .env creado en $PROJECT_PATH${NC}"
-        echo -e "${YELLOW}⚠️  Debes personalizar $PROJECT_PATH/.env${NC}"
+        cp "$TEMPLATE_FILE" "$PROJECT_ROOT/.env"
+        ENV_PATH="$PROJECT_ROOT/.env"
+        echo -e "${GREEN}✓ .env creado en $PROJECT_ROOT${NC}"
+        echo -e "${YELLOW}⚠️  Debes personalizar $PROJECT_ROOT/.env${NC}"
         read -p "¿Abrir para editar? (s/n): " EDIT_ENV
         if [ "$EDIT_ENV" = "s" ]; then
-            nano "$PROJECT_PATH/.env"
+            nano "$ENV_PATH"
         fi
     else
         echo -e "${RED}❌ No se puede continuar sin .env${NC}"
@@ -47,7 +71,7 @@ if [ ! -f "$PROJECT_PATH/.env" ]; then
 fi
 
 # Validar JOOMLA_ROOT
-JOOMLA_ROOT=$(grep "^JOOMLA_ROOT=" "$PROJECT_PATH/.env" | cut -d'=' -f2)
+JOOMLA_ROOT=$(grep "^JOOMLA_ROOT=" "$ENV_PATH" | cut -d'=' -f2)
 if [ ! -d "$JOOMLA_ROOT" ]; then
     echo -e "${RED}❌ Error: JOOMLA_ROOT en .env no es válido${NC}"
     exit 1
@@ -55,10 +79,10 @@ fi
 
 # Actualizar .env del sistema
 cp "$ENV_FILE" "$ENV_FILE.bak"
-sed -i "s|^PROJECT_PATH=.*|PROJECT_PATH=$PROJECT_PATH|" "$ENV_FILE"
+sed -i "s|^PROJECT_PATH=.*|PROJECT_PATH=$PROJECT_ROOT|" "$ENV_FILE"
 
 echo -e "\n${GREEN}✓ Configuración actualizada${NC}"
-echo -e "${BLUE}Proyecto:${NC} $PROJECT_PATH"
+echo -e "${BLUE}Proyecto:${NC} $PROJECT_ROOT"
 echo -e "${BLUE}Joomla:${NC} $JOOMLA_ROOT"
 echo -e "\n${YELLOW}Próximos pasos:${NC}"
 echo "1. cd $SYSTEM_DIR"
