@@ -78,6 +78,15 @@ UPDATES_CONFIG_FILE=packages/ortentrenamientos/release-config.json
 
 Relative paths are resolved from `PROJECT_WORKSPACE`.
 
+When `extensions-config.json` defines `variants`, you can select the
+corresponding `releaseConfigFile` automatically with:
+
+```text
+UPDATE_VARIANT=free
+```
+
+`UPDATES_CONFIG_FILE` still has precedence when both are set.
+
 If `PROJECT_WORKSPACE` contains `extensions-config.json`, discovery is scoped
 to `extensionsRoot` and configured extension directories.
 

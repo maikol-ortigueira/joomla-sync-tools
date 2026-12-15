@@ -253,9 +253,14 @@ UPDATE_INFO_URL=https://updates.example.com/releases/{version}
 UPDATE_INFO_URL_TITLE=Release notes
 PROJECT_WORKSPACE=/path/to/joomla_extensions
 UPDATES_EXTENSION_TYPE=package
+UPDATE_VARIANT=free
 UPDATES_CONFIG_FILE=packages/ortentrenamientos/release-config.json
 UPDATE_CHANGELOG_FILE=
 ```
+
+`UPDATE_VARIANT` resolves `UPDATES_CONFIG_FILE` from
+`extensions-config.json -> variants.<name>.releaseConfigFile`. Use
+`UPDATES_CONFIG_FILE` for explicit overrides.
 
 By default, `UPDATE_STABILITY` is detected from the Git tag:
 

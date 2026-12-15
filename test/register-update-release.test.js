@@ -351,3 +351,74 @@ test('rejects unsupported or malformed GitHub digests', () => {
   assert.throws(() => registrar.parseDigest('md5:invalid'), /Unsupported/);
   assert.throws(() => registrar.parseDigest('sha256:abcd'), /Invalid/);
 });
+
+test('resolves release config from UPDATE_VARIANT and registers matching slug', async () => {
+  const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'release-config-variant-'));
+  try {
+    const freeDir = path.join(workspace, 'packages', 'example-free');
+    const proDir = path.join(workspace, 'packages', 'example-pro');
+    fs.mkdirSync(freeDir, { recursive: true });
+    fs.mkdirSync(proDir, { recursive: true });
+    fs.writeFileSync(path.join(workspace, 'extensions-config.json'), JSON.stringify({
+      variants: {
+        free: { enabled: true, releaseConfigFile: 'packages/example-free/release-config.json' },
+        pro: { enabled: true, releaseConfigFile: 'packages/example-pro/release-config.json' }
+      }
+    }, null, 2));
+    fs.writeFileSync(path.join(freeDir, 'release-config.json'), JSON.stringify({
+      updateServer: {
+        url: 'https://updates.example.com',
+        extensionSlug: 'example-free',
+        extensionType: 'package'
+      }
+    }, null, 2));
+    fs.writeFileSync(path.join(proDir, 'release-config.json'), JSON.stringify({
+      updateServer: {
+        url: 'https://updates.example.com',
+        extensionSlug: 'example-pro',
+        extensionType: 'package'
+      }
+    }, null, 2));
+
+    const requests = [];
+    const registrar = new UpdateReleaseRegistrar({
+      PROJECT_WORKSPACE: workspace,
+      UPDATE_VARIANT: 'free',
+      UPDATES_SERVER_API_TOKEN: 'service-token',
+      GITHUB_REPOSITORY: 'example-owner/example-repository',
+      GITHUB_TOKEN: 'github-token',
+      GITHUB_REF: 'refs/tags/v1.2.3'
+    }, async (url, options = {}) => {
+      requests.push({ url, options });
+      if (url.includes('api.github.com')) {
+        return jsonResponse({
+          assets: [{ id: 20, name: 'pkg_example-free.v1.2.3.zip', size: 123 }]
+        });
+      }
+      return jsonResponse({ extension: 'example-free', version: '1.2.3' }, 201);
+    });
+
+    await registrar.registerRelease();
+    assert.match(registrar.releaseConfig.filePath, /packages\/example-free\/release-config\.json$/);
+    assert.equal(requests[1].url, 'https://updates.example.com/api/v1/extensions/example-free/releases');
+  } finally {
+    fs.rmSync(workspace, { recursive: true });
+  }
+});
+
+test('fails when UPDATE_VARIANT is unknown', () => {
+  const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'release-config-variant-unknown-'));
+  try {
+    fs.writeFileSync(path.join(workspace, 'extensions-config.json'), JSON.stringify({
+      variants: {
+        free: { enabled: true, releaseConfigFile: 'packages/example-free/release-config.json' }
+      }
+    }, null, 2));
+    assert.throws(() => new UpdateReleaseRegistrar({
+      PROJECT_WORKSPACE: workspace,
+      UPDATE_VARIANT: 'pro'
+    }, async () => {}), /Unknown UPDATE_VARIANT/);
+  } finally {
+    fs.rmSync(workspace, { recursive: true });
+  }
+});

@@ -9,6 +9,7 @@ const {
   resolveChangelogPath
 } = require('../lib/update-server/changelog');
 const { loadReleaseConfig } = require('../lib/update-server/release-config');
+const { loadExtensionsConfig } = require('../lib/extensions-config');
 
 class UpdateReleaseRegistrar {
   constructor(env = process.env, fetchImpl = fetch) {
@@ -19,7 +20,11 @@ class UpdateReleaseRegistrar {
       ? dotenv.parse(fs.readFileSync(envFile))
       : {};
     this.projectWorkspace = env.PROJECT_WORKSPACE || localEnv.PROJECT_WORKSPACE || '';
-    this.configFileOverride = env.UPDATES_CONFIG_FILE || localEnv.UPDATES_CONFIG_FILE || '';
+    this.variantName = (env.UPDATE_VARIANT || localEnv.UPDATE_VARIANT || '').trim();
+    this.configFileOverride = env.UPDATES_CONFIG_FILE
+      || localEnv.UPDATES_CONFIG_FILE
+      || this.resolveVariantConfigOverride(this.variantName, this.projectWorkspace)
+      || '';
     this.releaseConfig = loadReleaseConfig({
       workspace: this.projectWorkspace,
       override: this.configFileOverride,
@@ -74,6 +79,29 @@ class UpdateReleaseRegistrar {
       localEnv.UPDATE_INCLUDE_DESCRIPTION,
       this.releaseConfigValue('release.includeDescription')
     );
+  }
+
+  resolveVariantConfigOverride(variantName, workspace) {
+    if (!variantName || !workspace) {
+      return '';
+    }
+    const loaded = loadExtensionsConfig(workspace);
+    if (!loaded || !loaded.config || !loaded.config.variants) {
+      throw new Error(
+        `UPDATE_VARIANT=${variantName} requires variants in ${path.join(workspace, 'extensions-config.json')}`
+      );
+    }
+    const variant = loaded.config.variants[variantName];
+    if (!variant) {
+      throw new Error(`Unknown UPDATE_VARIANT "${variantName}"`);
+    }
+    if (variant.enabled === false) {
+      throw new Error(`UPDATE_VARIANT "${variantName}" is disabled in extensions-config.json`);
+    }
+    if (!variant.releaseConfigFile) {
+      throw new Error(`Variant "${variantName}" must define releaseConfigFile`);
+    }
+    return variant.releaseConfigFile;
   }
 
   validate() {
