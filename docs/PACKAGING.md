@@ -69,6 +69,73 @@ releases/pro/packages/pkg_example-pro.v1.2.3.zip
 Each variant is assembled in a temporary staging folder (`.build/variants/*`)
 using ordered `layers` and variant-specific `excludePatterns`.
 
+### Extension-level development pattern for variants
+
+When Free and Pro share most logic, keep code in layered folders and override
+only what changes:
+
+```text
+components/com_example/
+└── src/
+    ├── shared/
+    │   └── Model/ReportsModel.php
+    ├── free/
+    │   └── Model/ReportsModel.php
+    └── pro/
+        └── Model/ReportsModel.php
+```
+
+Recommended workflow:
+1. Implement common logic in `shared`.
+2. Put Free constraints in `free` (for example limits or disabled actions).
+3. Override only necessary files in `pro`.
+4. Build both variants with `npm run package`.
+5. Verify output in `releases/free/...` and `releases/pro/...`.
+
+#### Real code example (`ReportsModel`)
+
+Shared base:
+
+```php
+<?php
+// src/shared/Model/ReportsModel.php
+class ReportsModel
+{
+    public function getLimit(): int
+    {
+        return 50;
+    }
+
+    public function canExportCsv(): bool
+    {
+        return false;
+    }
+}
+```
+
+Pro override (same path/name, higher-priority layer):
+
+```php
+<?php
+// src/pro/Model/ReportsModel.php
+class ReportsModel
+{
+    public function getLimit(): int
+    {
+        return 500;
+    }
+
+    public function canExportCsv(): bool
+    {
+        return true;
+    }
+}
+```
+
+Result:
+- Free variant ships the class from `src/free` (or `src/shared` if no Free override exists).
+- Pro variant ships the class from `src/pro` when present.
+
 ### Output Location
 
 By default, packaged extensions are placed in:

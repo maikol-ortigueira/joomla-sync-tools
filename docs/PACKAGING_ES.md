@@ -69,6 +69,73 @@ releases/pro/packages/pkg_example-pro.v1.2.3.zip
 Cada variante se ensambla en staging temporal (`.build/variants/*`) usando
 `layers` ordenadas y `excludePatterns` específicas por variante.
 
+### Patrón de desarrollo por variante dentro de una extensión
+
+Cuando Free y Pro comparten la mayor parte de la lógica, organiza el código en
+capas y sobrescribe solo lo que cambia:
+
+```text
+components/com_example/
+└── src/
+    ├── shared/
+    │   └── Model/ReportsModel.php
+    ├── free/
+    │   └── Model/ReportsModel.php
+    └── pro/
+        └── Model/ReportsModel.php
+```
+
+Flujo recomendado:
+1. Implementar la lógica común en `shared`.
+2. Aplicar restricciones Free en `free` (por ejemplo límites o acciones deshabilitadas).
+3. Sobrescribir en `pro` solo los archivos necesarios.
+4. Construir ambas variantes con `npm run package`.
+5. Verificar resultado en `releases/free/...` y `releases/pro/...`.
+
+#### Ejemplo real de código (`ReportsModel`)
+
+Base compartida:
+
+```php
+<?php
+// src/shared/Model/ReportsModel.php
+class ReportsModel
+{
+    public function getLimit(): int
+    {
+        return 50;
+    }
+
+    public function canExportCsv(): bool
+    {
+        return false;
+    }
+}
+```
+
+Override Pro (misma ruta/nombre, capa de mayor prioridad):
+
+```php
+<?php
+// src/pro/Model/ReportsModel.php
+class ReportsModel
+{
+    public function getLimit(): int
+    {
+        return 500;
+    }
+
+    public function canExportCsv(): bool
+    {
+        return true;
+    }
+}
+```
+
+Resultado:
+- La variante Free empaqueta la clase de `src/free` (o de `src/shared` si no existe override Free).
+- La variante Pro empaqueta la clase de `src/pro` cuando está presente.
+
 ### Ubicación de Salida
 
 Por defecto, las extensiones empaquetadas se colocan en:
