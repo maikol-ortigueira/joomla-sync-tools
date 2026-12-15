@@ -8,6 +8,7 @@ const Logger = require('../lib/logger');
 const ConfigLoader = require('../lib/config-loader');
 const Packager = require('../lib/packager');
 const ManifestUpdater = require('../lib/manifest-updater');
+const VariantBuilder = require('../lib/variant-builder');
 const {
   collectExtensionDirs,
   collectPackageDirs
@@ -36,89 +37,164 @@ class PackageManager {
       }
 
       this.logger.info(`Directorio de salida: ${outputDir}`);
+      const activeVariants = this.getActiveVariants();
+      const allResults = [];
 
-      // Crear empaquetador
-      const packager = new Packager(this.logger);
-
-      // Opciones de empaquetado
-      const options = {
-        useManifestVersion: this.config.projectConfig.packageUseVersion,
-        excludePatterns: this.getExcludePatterns(),
-        basePath: this.config.projectPath,
-        organizeByType: true  // Organizar por tipo de extensión
-      };
-
-      // ============================================================
-      // FASE 1: Recopilar y empaquetar EXTENSIONES (sin paquetes)
-      // ============================================================
-      const extensionDirs = this.collectExtensionDirs();
-      
-      let extensionResults = [];
-      if (extensionDirs.length > 0) {
-        this.logger.section('FASE 1: Empaquetando Extensiones');
-        this.logger.info(`Extensiones encontradas: ${extensionDirs.length}`);
-        extensionDirs.forEach(dir => {
-          this.logger.debug(`  - ${path.relative(this.config.projectPath, dir)}`);
+      if (activeVariants.length === 0) {
+        const result = await this.runPackagingPipeline({
+          projectConfig: this.config.projectConfig,
+          projectPath: this.config.projectPath,
+          outputDir
         });
-
-        // Empaquetar extensiones
-        extensionResults = await packager.packageMultiple(extensionDirs, outputDir, options);
+        allResults.push(...result);
       } else {
-        this.logger.warn('No se encontraron extensiones para empaquetar');
+        const builder = new VariantBuilder(this.logger);
+        const variantsRoot = path.join(this.config.projectPath, '.build', 'variants');
+        for (const [variantName, variantConfig] of activeVariants) {
+          this.logger.section(`VARIANTE: ${variantName}`);
+          const stagingRoot = path.join(variantsRoot, variantName);
+          try {
+            builder.buildVariant({
+              sourceRoot: this.config.projectPath,
+              stagingRoot,
+              layers: variantConfig.layers || [],
+              excludePatterns: variantConfig.excludePatterns || []
+            });
+            const variantProjectConfig = this.buildVariantProjectConfig(stagingRoot);
+            const variantOutputDir = path.join(outputDir, variantName);
+            const result = await this.runPackagingPipeline({
+              projectConfig: variantProjectConfig,
+              projectPath: stagingRoot,
+              outputDir: variantOutputDir,
+              extraExcludePatterns: variantConfig.excludePatterns || []
+            });
+            allResults.push(...result);
+          } finally {
+            builder.cleanup(stagingRoot);
+          }
+        }
       }
 
-      const packageDirs = this.collectPackageDirs();
-      
-      // ============================================================
-      // FASE 2: Copiar ZIPs de extensiones a la carpeta del package
-      // ============================================================
-      this.logger.section('FASE 2: Copiando ZIPs al package');
-      await this.copyExtensionZipsToPackage(outputDir, packageDirs);
-
-      // ============================================================
-      // FASE 3: Preparar ZIPs para Packages (buscar últimas versiones)
-      // ============================================================
-      
-      if (packageDirs.length > 0) {
-        await this.preparePackageZips(packageDirs, outputDir);
-      }
-
-      // ============================================================
-      // FASE 4: Recopilar y empaquetar PAQUETES
-      // ============================================================
-      let packageResults = [];
-      if (packageDirs.length > 0) {
-        this.logger.section('FASE 4: Empaquetando Packages');
-        this.logger.info(`Packages encontrados: ${packageDirs.length}`);
-        packageDirs.forEach(dir => {
-          this.logger.debug(`  - ${path.relative(this.config.projectPath, dir)}`);
-        });
-
-        // Empaquetar packages (que ya tienen los ZIPs de extensiones dentro)
-        packageResults = await packager.packageMultiple(packageDirs, outputDir, options);
-      } else {
-        this.logger.warn('No se encontraron packages para empaquetar');
-      }
-
-      // ============================================================
-      // FASE 5: Actualizar manifest del package automáticamente
-      // ============================================================
-      this.logger.section('FASE 5: Actualizando manifests');
-      await this.updatePackageManifest(outputDir, extensionResults, packageDirs);
-
-      // ============================================================
-      // Resumen final
-      // ============================================================
-      const allResults = [...extensionResults, ...packageResults];
-      this.printSummary(allResults, outputDir);
-
-      const hasErrors = allResults.some(r => !r.success);
+      const hasErrors = allResults.some((result) => !result.success);
       process.exit(hasErrors ? 1 : 0);
 
     } catch (err) {
       this.logger.error(`Error fatal: ${err.message}`);
       this.logger.debug(err.stack);
       process.exit(1);
+    }
+
+    async runPackagingPipeline({
+      projectConfig,
+      projectPath,
+      outputDir,
+      extraExcludePatterns = []
+    }) {
+      const packager = new Packager(this.logger);
+      const options = {
+        useManifestVersion: projectConfig.packageUseVersion,
+        excludePatterns: this.getExcludePatterns(projectConfig, extraExcludePatterns),
+        basePath: projectPath,
+        organizeByType: true
+      };
+
+      const extensionDirs = this.collectExtensionDirs(projectConfig);
+
+      let extensionResults = [];
+      if (extensionDirs.length > 0) {
+        this.logger.section('FASE 1: Empaquetando Extensiones');
+        this.logger.info(`Extensiones encontradas: ${extensionDirs.length}`);
+        extensionDirs.forEach((dir) => {
+          this.logger.debug(`  - ${path.relative(projectPath, dir)}`);
+        });
+        extensionResults = await packager.packageMultiple(extensionDirs, outputDir, options);
+      } else {
+        this.logger.warn('No se encontraron extensiones para empaquetar');
+      }
+
+      const packageDirs = this.collectPackageDirs(projectConfig);
+
+      this.logger.section('FASE 2: Copiando ZIPs al package');
+      await this.copyExtensionZipsToPackage(outputDir, packageDirs);
+
+      if (packageDirs.length > 0) {
+        await this.preparePackageZips(packageDirs, outputDir, projectPath);
+      }
+
+      let packageResults = [];
+      if (packageDirs.length > 0) {
+        this.logger.section('FASE 4: Empaquetando Packages');
+        this.logger.info(`Packages encontrados: ${packageDirs.length}`);
+        packageDirs.forEach((dir) => {
+          this.logger.debug(`  - ${path.relative(projectPath, dir)}`);
+        });
+        packageResults = await packager.packageMultiple(packageDirs, outputDir, options);
+      } else {
+        this.logger.warn('No se encontraron packages para empaquetar');
+      }
+
+      this.logger.section('FASE 5: Actualizando manifests');
+      await this.updatePackageManifest(outputDir, extensionResults, packageDirs, projectPath);
+
+      const results = [...extensionResults, ...packageResults];
+      this.printSummary(results, outputDir);
+      return results;
+    }
+
+    getActiveVariants() {
+      return Object.entries(this.config.projectConfig.variants || {})
+        .filter(([, variant]) => variant.enabled !== false);
+    }
+
+    buildVariantProjectConfig(stagingRoot) {
+      const original = this.config.projectConfig;
+      const resolveSrcDir = (relativePath) => (
+        relativePath ? path.join(stagingRoot, relativePath) : null
+      );
+
+      return {
+        ...original,
+        components: {
+          ...original.components,
+          srcDir: resolveSrcDir(original.componentsDir)
+        },
+        modules: {
+          site: {
+            ...original.modules.site,
+            srcDir: resolveSrcDir(original.modulesSiteDir)
+          },
+          admin: {
+            ...original.modules.admin,
+            srcDir: resolveSrcDir(original.modulesAdminDir)
+          }
+        },
+        plugins: {
+          ...original.plugins,
+          srcDir: resolveSrcDir(original.pluginsDir)
+        },
+        templates: {
+          site: {
+            ...original.templates.site,
+            srcDir: resolveSrcDir(original.templatesSiteDir)
+          },
+          admin: {
+            ...original.templates.admin,
+            srcDir: resolveSrcDir(original.templatesAdminDir)
+          }
+        },
+        libraries: {
+          ...original.libraries,
+          srcDir: resolveSrcDir(original.librariesDir)
+        },
+        packages: {
+          ...original.packages,
+          srcDir: resolveSrcDir(original.packagesDir)
+        },
+        media: {
+          ...original.media,
+          srcDir: resolveSrcDir(original.mediaDir)
+        }
+      };
     }
   }
 
@@ -222,23 +298,23 @@ class PackageManager {
   /**
    * Recopila todos los directorios de extensiones configurados (SIN paquetes)
    */
-  collectExtensionDirs() {
-    return collectExtensionDirs(this.config.projectConfig);
+  collectExtensionDirs(projectConfig = this.config.projectConfig) {
+    return collectExtensionDirs(projectConfig);
   }
 
   /**
    * Recopila SOLO los directorios de paquetes configurados
    * Se ejecuta después de empaquetar las extensiones
    */
-  collectPackageDirs() {
-    return collectPackageDirs(this.config.projectConfig);
+  collectPackageDirs(projectConfig = this.config.projectConfig) {
+    return collectPackageDirs(projectConfig);
   }
 
   /**
    * Obtiene patrones a excluir del empaquetado
    */
-  getExcludePatterns() {
-    const ignorePatterns = this.config.projectConfig.ignorePatterns || [];
+  getExcludePatterns(projectConfig = this.config.projectConfig, extraPatterns = []) {
+    const ignorePatterns = projectConfig.ignorePatterns || [];
     const defaults = [
       'node_modules/**',
       'dist/**',
@@ -257,7 +333,7 @@ class PackageManager {
       return defaults;
     }
 
-    const userPatterns = ignorePatterns
+    const userPatterns = [...ignorePatterns, ...extraPatterns]
       .map(p => p.trim())
       .filter(p => p)
       .flatMap((pattern) => this.expandExcludePattern(pattern));
@@ -279,7 +355,7 @@ class PackageManager {
    * Prepara los archivos ZIP para los packages
    * Busca la última versión de cada ZIP mencionado en el manifest y la copia sin versión
    */
-  async preparePackageZips(packageDirs, outputDir) {
+  async preparePackageZips(packageDirs, outputDir, projectPath = this.config.projectPath) {
     try {
       const manifestUpdater = new ManifestUpdater(this.logger);
       
@@ -298,7 +374,7 @@ class PackageManager {
 
         const manifestDir = path.dirname(manifestPath);
 
-        this.logger.info(`Procesando: ${path.relative(this.config.projectPath, manifestPath)}`);
+        this.logger.info(`Procesando: ${path.relative(projectPath, manifestPath)}`);
 
         // Extraer nombres de ZIPs del manifest usando XML parser (ignora automáticamente comentarios)
         const zipNames = await manifestUpdater.extractZipNamesFromManifest(manifestPath);
@@ -385,7 +461,7 @@ class PackageManager {
   /**
    * Actualiza automáticamente el manifest del package con las versiones de los ZIPs
    */
-  async updatePackageManifest(outputDir, extensionResults = [], packageDirs = []) {
+  async updatePackageManifest(outputDir, extensionResults = [], packageDirs = [], projectPath = this.config.projectPath) {
     try {
       const manifestUpdater = new ManifestUpdater(this.logger);
 
@@ -404,10 +480,10 @@ class PackageManager {
         for (const packageDir of packageDirs) {
           const manifestPath = manifestUpdater.findPackageManifest(packageDir);
           if (!manifestPath) {
-            this.logger.warn(`No se encontró manifest en ${path.relative(this.config.projectPath, packageDir)}`);
+            this.logger.warn(`No se encontró manifest en ${path.relative(projectPath, packageDir)}`);
             continue;
           }
-          this.logger.info(`Manifest: ${path.relative(this.config.projectPath, manifestPath)}`);
+          this.logger.info(`Manifest: ${path.relative(projectPath, manifestPath)}`);
           const manifestContent = await manifestUpdater.readManifest(manifestPath);
           const syncResult = manifestUpdater.syncPackageManifestEntries(manifestContent, manifestEntries);
           if (!syncResult.success) {
@@ -428,19 +504,19 @@ class PackageManager {
         });
       }
 
-      findExtensionZipPaths(outputDir) {
-        const extensionTypes = ['components', 'plugins', 'modules', 'templates', 'libraries'];
-        const zips = [];
-        for (const type of extensionTypes) {
-          zips.push(...this.findZipsRecursive(path.join(outputDir, type)));
-        }
-        return zips;
-      }
-
     } catch (err) {
       this.logger.error(`Error al actualizar manifest: ${err.message}`);
       this.logger.debug(err.stack);
       // No detener la ejecución si falla la actualización del manifest
+    }
+
+    findExtensionZipPaths(outputDir) {
+      const extensionTypes = ['components', 'plugins', 'modules', 'templates', 'libraries'];
+      const zips = [];
+      for (const type of extensionTypes) {
+        zips.push(...this.findZipsRecursive(path.join(outputDir, type)));
+      }
+      return zips;
     }
   }
 
