@@ -422,3 +422,55 @@ test('fails when UPDATE_VARIANT is unknown', () => {
     fs.rmSync(workspace, { recursive: true });
   }
 });
+
+test('registers using published-artifacts.json without GitHub API calls', async () => {
+  const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'published-artifacts-workspace-'));
+  try {
+    const releasesDir = path.join(workspace, 'releases');
+    fs.mkdirSync(releasesDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(releasesDir, 'published-artifacts.json'),
+      JSON.stringify({
+        provider: 'custom-storage',
+        tag: 'v1.2.3',
+        artifacts: [
+          {
+            relativePath: 'packages/pkg_example-extension.v1.2.3.zip',
+            fileName: 'pkg_example-extension.v1.2.3.zip',
+            size: 321,
+            downloadUrl: 'https://downloads.example.com/v1.2.3/pkg_example-extension.v1.2.3.zip'
+          }
+        ]
+      }, null, 2)
+    );
+
+    const requests = [];
+    const registrar = new UpdateReleaseRegistrar({
+      PROJECT_WORKSPACE: workspace,
+      UPDATES_SERVER_URL: 'https://updates.example.com',
+      UPDATES_SERVER_API_TOKEN: 'service-token',
+      UPDATES_EXTENSION_SLUG: 'example-extension',
+      GITHUB_REF: 'refs/tags/v1.2.3'
+    }, async (url, options = {}) => {
+      requests.push({ url, options });
+      return jsonResponse({ extension: 'example-extension', version: '1.2.3' }, 201);
+    });
+
+    const result = await registrar.registerRelease();
+    assert.equal(result.asset.name, 'pkg_example-extension.v1.2.3.zip');
+    assert.equal(requests.length, 1);
+    const payload = JSON.parse(requests[0].options.body);
+    assert.equal(
+      payload.assetDownloadUrl,
+      'https://downloads.example.com/v1.2.3/pkg_example-extension.v1.2.3.zip'
+    );
+    assert.equal(payload.lengthBytes, 321);
+    assert.ok(payload.assetId > 0);
+    assert.match(
+      requests[0].options.headers['Idempotency-Key'],
+      /^example-extension-v1\.2\.3-\d+-payload-[a-f0-9]{12}$/
+    );
+  } finally {
+    fs.rmSync(workspace, { recursive: true });
+  }
+});

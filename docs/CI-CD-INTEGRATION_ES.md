@@ -183,10 +183,13 @@ El workflow/pipeline se ejecuta cuando:
 2. **Setup Node.js**: Instala Node.js 22
 3. **Instalar Dependencias**: Ejecuta `npm install --production`
 4. **Empaquetar Extensiones**: Ejecuta `npm run package` para generar ZIPs
-5. **Publicar Release**: Ejecuta `publish-release.js` para publicar en GitHub/GitLab/Gitea
+5. **Publicar Release**: Ejecuta `publish-release.js` para publicar en GitHub/GitLab/Gitea/custom-storage
+   y generar `releases/published-artifacts.json`
 6. **Registrar release(s) en update server**:
    - Modo legacy: un registro
    - Modo variantes: iteración sobre `UPDATE_VARIANTS` (CSV, ej. `free,pro`)
+   - Si existe `releases/published-artifacts.json`, `register-update-release.js` usa
+     esas URLs de descarga (sin depender de assets de GitHub)
 7. **Cargar Artefactos**: En caso de fallo, carga los logs para debugging
 
 ### Permisos

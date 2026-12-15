@@ -183,10 +183,13 @@ The workflow/pipeline runs on:
 2. **Setup Node.js**: Installs Node.js 22
 3. **Install Dependencies**: Runs `npm install --production`
 4. **Package Extensions**: Runs `npm run package` to generate ZIPs
-5. **Publish Release**: Runs `publish-release.js` for GitHub/GitLab/Gitea publishing
+5. **Publish Release**: Runs `publish-release.js` for GitHub/GitLab/Gitea/custom-storage
+   and generates `releases/published-artifacts.json`
 6. **Register Update Release(s)**:
    - Legacy mode: one registration
    - Variant mode: loop over `UPDATE_VARIANTS` (CSV, e.g. `free,pro`)
+   - If `releases/published-artifacts.json` exists, `register-update-release.js` uses
+     those artifact URLs (without depending on GitHub release assets)
 7. **Upload Artifacts**: On failure, uploads logs for debugging
 
 ### Permissions

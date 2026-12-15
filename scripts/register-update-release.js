@@ -79,6 +79,9 @@ class UpdateReleaseRegistrar {
       localEnv.UPDATE_INCLUDE_DESCRIPTION,
       this.releaseConfigValue('release.includeDescription')
     );
+    this.publishedArtifactsFile = this.resolvePublishedArtifactsFile(
+      env.PUBLISHED_ARTIFACTS_FILE || localEnv.PUBLISHED_ARTIFACTS_FILE || ''
+    );
   }
 
   resolveVariantConfigOverride(variantName, workspace) {
@@ -108,10 +111,13 @@ class UpdateReleaseRegistrar {
     const required = {
       UPDATES_SERVER_URL: this.serverUrl,
       UPDATES_SERVER_API_TOKEN: this.serverToken,
-      UPDATES_EXTENSION_SLUG: this.extensionSlug,
-      GITHUB_REPOSITORY: this.repository,
-      GITHUB_TOKEN: this.githubToken
+      UPDATES_EXTENSION_SLUG: this.extensionSlug
     };
+    const externalAsset = this.getPublishedArtifact(this.getVersion(), { throwOnMultiple: true });
+    if (!externalAsset) {
+      required.GITHUB_REPOSITORY = this.repository;
+      required.GITHUB_TOKEN = this.githubToken;
+    }
     const missing = Object.entries(required)
       .filter(([, value]) => !value)
       .map(([name]) => name);
@@ -196,11 +202,90 @@ class UpdateReleaseRegistrar {
     return versionedPackages[0];
   }
 
+  resolvePublishedArtifactsFile(explicitPath) {
+    if (explicitPath) {
+      return path.isAbsolute(explicitPath)
+        ? explicitPath
+        : path.resolve(process.cwd(), explicitPath);
+    }
+    if (!this.projectWorkspace) {
+      return '';
+    }
+    return path.join(this.projectWorkspace, 'releases', 'published-artifacts.json');
+  }
+
+  getPublishedArtifacts() {
+    if (!this.publishedArtifactsFile || !fs.existsSync(this.publishedArtifactsFile)) {
+      return null;
+    }
+    let parsed;
+    try {
+      parsed = JSON.parse(fs.readFileSync(this.publishedArtifactsFile, 'utf8'));
+    } catch (error) {
+      throw new Error(`Invalid published artifacts file: ${this.publishedArtifactsFile}`);
+    }
+    if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.artifacts)) {
+      throw new Error(`Invalid published artifacts structure: ${this.publishedArtifactsFile}`);
+    }
+    return parsed;
+  }
+
+  getPublishedArtifact(version = this.getVersion(), { throwOnMultiple = false } = {}) {
+    const published = this.getPublishedArtifacts();
+    if (!published) {
+      return null;
+    }
+    const expectedName = `pkg_${this.extensionSlug}.v${version}.zip`;
+    const matches = published.artifacts.filter((artifact) => {
+      const fileName = (artifact.fileName || '').split('/').pop();
+      const relativePath = (artifact.relativePath || '').split('/').pop();
+      return fileName === expectedName || relativePath === expectedName;
+    });
+    if (matches.length === 0) {
+      return null;
+    }
+    if (matches.length > 1 && throwOnMultiple) {
+      throw new Error(`Expected exactly one ${expectedName} in published artifacts; found ${matches.length}`);
+    }
+    const match = matches[0];
+    if (!match.downloadUrl) {
+      throw new Error(`Published artifact ${expectedName} is missing downloadUrl`);
+    }
+    return match;
+  }
+
+  syntheticAssetId(input) {
+    const value = crypto.createHash('sha256')
+      .update(String(input || ''))
+      .digest('hex')
+      .slice(0, 12);
+    return parseInt(value, 16);
+  }
+
   async registerRelease() {
     this.validate();
-    const release = await this.getRelease();
-    const asset = this.selectAsset(release);
     const version = this.getVersion();
+    const publishedArtifact = this.getPublishedArtifact(version);
+    let release;
+    let asset;
+    if (publishedArtifact) {
+      release = {
+        body: '',
+        published_at: publishedArtifact.publishedAt || new Date().toISOString()
+      };
+      asset = {
+        id: this.syntheticAssetId(`${publishedArtifact.downloadUrl}|${publishedArtifact.fileName}`),
+        name: publishedArtifact.fileName,
+        size: publishedArtifact.size || null,
+        digest: null,
+        externalUrl: publishedArtifact.downloadUrl
+      };
+      console.log(`Using published artifacts map: ${this.publishedArtifactsFile}`);
+      console.log(`   Asset URL: ${publishedArtifact.downloadUrl}`);
+    } else {
+      release = await this.getRelease();
+      asset = this.selectAsset(release);
+    }
     const stability = this.resolveStability();
     const changelog = this.getChangelog();
     const infoUrl = this.renderTemplate(this.infoUrlTemplate, version);
@@ -217,6 +302,7 @@ class UpdateReleaseRegistrar {
       phpMinimum: this.phpMinimum || null,
       infoUrl,
       infoUrlTitle,
+      assetDownloadUrl: asset.externalUrl || null,
       ...this.parseDigest(asset.digest),
       publishedAt: release.published_at || new Date().toISOString(),
       changelog

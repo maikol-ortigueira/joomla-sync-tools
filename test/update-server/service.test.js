@@ -279,3 +279,44 @@ test('idempotency never stores a one-time download key', async () => {
   assert.equal(stored.downloadKey, undefined);
   assert.equal(stored.license.id, 'license-id');
 });
+
+test('download uses external asset URL when available', async () => {
+  const release = {
+    id: 'release-id',
+    version: '1.2.0',
+    asset_name: 'pkg_example.v1.2.0.zip',
+    asset_download_url: 'https://downloads.example.com/pkg_example.v1.2.0.zip',
+    published: true,
+    withdrawn_at: null
+  };
+  let githubCalled = false;
+  const service = new UpdateService({
+    config,
+    store: {
+      getExtension: async () => ({ ...extension, requires_license: false }),
+      getRelease: async () => release
+    },
+    githubClient: {
+      downloadAsset: async () => {
+        githubCalled = true;
+        throw new Error('github should not be called');
+      }
+    }
+  });
+
+  service.fetch = async (url) => new Response('zip-data', {
+    status: 200,
+    headers: {
+      'content-type': 'application/zip'
+    }
+  });
+
+  const result = await service.download(
+    extension.slug,
+    release.version,
+    release.asset_name,
+    ''
+  );
+  assert.equal(githubCalled, false);
+  assert.equal(result.response.status, 200);
+});
