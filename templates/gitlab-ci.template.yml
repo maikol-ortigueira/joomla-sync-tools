@@ -14,9 +14,20 @@ stages:
 variables:
   EXTENSIONS_CONFIG_FILE: "extensions-config.json"
   PROJECT_ENV_FILE: ".env"
+  RELEASE_PROVIDER: "gitlab"
   UPDATE_VARIANTS: ""
   NODE_ENV: production
   GIT_DEPTH: "0"
+  # Opcional para custom storage:
+  # RELEASE_PROVIDER: "custom"
+  # CUSTOM_STORAGE_UPLOAD_BASE_URL: "https://uploads.example.com/releases"
+  # CUSTOM_STORAGE_PUBLIC_BASE_URL: "https://downloads.example.com/releases"
+  # CUSTOM_STORAGE_TOKEN: "$CUSTOM_STORAGE_TOKEN"
+  #
+  # Ejemplo "modo custom" (copiar/pegar):
+  # RELEASE_PROVIDER: "custom"
+  # CUSTOM_STORAGE_UPLOAD_BASE_URL: "https://uploads.example.com/releases"
+  # CUSTOM_STORAGE_PUBLIC_BASE_URL: "https://downloads.example.com/releases"
 
 release:
   stage: release
@@ -50,12 +61,15 @@ release:
     - test -d "${CI_PROJECT_DIR}/releases" || (echo "✗ releases directory not found" && exit 1)
     - find "${CI_PROJECT_DIR}/releases" -type f -name "*.zip" | sort
     - |
-      RELEASE_PROVIDER=gitlab \
+      RELEASE_PROVIDER="${RELEASE_PROVIDER}" \
       CI_API_V4_URL="${CI_API_V4_URL}" \
       CI_PROJECT_ID="${CI_PROJECT_ID}" \
       CI_COMMIT_TAG="${CI_COMMIT_TAG}" \
       CI_SERVER_URL="${CI_SERVER_URL}" \
       CI_JOB_TOKEN="${CI_JOB_TOKEN}" \
+      CUSTOM_STORAGE_UPLOAD_BASE_URL="${CUSTOM_STORAGE_UPLOAD_BASE_URL}" \
+      CUSTOM_STORAGE_PUBLIC_BASE_URL="${CUSTOM_STORAGE_PUBLIC_BASE_URL}" \
+      CUSTOM_STORAGE_TOKEN="${CUSTOM_STORAGE_TOKEN}" \
       PROJECT_WORKSPACE="${CI_PROJECT_DIR}" \
       node /tmp/joomla-sync-tools/scripts/publish-release.js
     - |
@@ -88,4 +102,5 @@ release:
     # GITLAB_TOKEN (opcional si usas CI_JOB_TOKEN con permisos suficientes)
     # UPDATES_SERVER_API_TOKEN
     # UPDATE_STABILITY (opcional)
+    # CUSTOM_STORAGE_UPLOAD_BASE_URL / CUSTOM_STORAGE_PUBLIC_BASE_URL / CUSTOM_STORAGE_TOKEN
     GIT_STRATEGY: fetch

@@ -11,10 +11,22 @@
 env:
   EXTENSIONS_CONFIG_FILE: "extensions-config.json"
   PROJECT_ENV_FILE: ".env"
+  RELEASE_PROVIDER: "github"
   # Opcional: lista CSV de variantes para registrar en el update server.
   # Ejemplo: "free,pro"
   # Si está vacío, registra una sola vez (modo legacy).
   UPDATE_VARIANTS: ""
+  # Opcional: publicar artefactos en storage propio.
+  # Si usas custom storage, cambia RELEASE_PROVIDER a "custom"
+  # y define estas variables (preferiblemente desde secrets/vars):
+  # CUSTOM_STORAGE_UPLOAD_BASE_URL: "https://uploads.example.com/releases"
+  # CUSTOM_STORAGE_PUBLIC_BASE_URL: "https://downloads.example.com/releases"
+  # CUSTOM_STORAGE_TOKEN: "${{ secrets.CUSTOM_STORAGE_TOKEN }}"
+  #
+  # Ejemplo "modo custom" (copiar/pegar):
+  # RELEASE_PROVIDER: "custom"
+  # CUSTOM_STORAGE_UPLOAD_BASE_URL: "https://uploads.example.com/releases"
+  # CUSTOM_STORAGE_PUBLIC_BASE_URL: "https://downloads.example.com/releases"
 
 name: Create Release
 
@@ -98,12 +110,16 @@ jobs:
 
       - name: Publish Release
         run: |
-          RELEASE_PROVIDER=github node /tmp/joomla-sync-tools/scripts/publish-release.js
+          RELEASE_PROVIDER="${{ env.RELEASE_PROVIDER }}" node /tmp/joomla-sync-tools/scripts/publish-release.js
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           GITHUB_REF: ${{ github.ref }}
           GITHUB_WORKSPACE: ${{ github.workspace }}
+          # Opcional para custom storage:
+          # CUSTOM_STORAGE_UPLOAD_BASE_URL: ${{ vars.CUSTOM_STORAGE_UPLOAD_BASE_URL }}
+          # CUSTOM_STORAGE_PUBLIC_BASE_URL: ${{ vars.CUSTOM_STORAGE_PUBLIC_BASE_URL }}
+          # CUSTOM_STORAGE_TOKEN: ${{ secrets.CUSTOM_STORAGE_TOKEN }}
 
       - name: Register release on update server
         run: |

@@ -18,7 +18,18 @@ on:
 env:
   EXTENSIONS_CONFIG_FILE: "extensions-config.json"
   PROJECT_ENV_FILE: ".env"
+  RELEASE_PROVIDER: "gitea"
   UPDATE_VARIANTS: ""
+  # Opcional para custom storage:
+  # RELEASE_PROVIDER: "custom"
+  # CUSTOM_STORAGE_UPLOAD_BASE_URL: "https://uploads.example.com/releases"
+  # CUSTOM_STORAGE_PUBLIC_BASE_URL: "https://downloads.example.com/releases"
+  # CUSTOM_STORAGE_TOKEN: "${{ secrets.CUSTOM_STORAGE_TOKEN }}"
+  #
+  # Ejemplo "modo custom" (copiar/pegar):
+  # RELEASE_PROVIDER: "custom"
+  # CUSTOM_STORAGE_UPLOAD_BASE_URL: "https://uploads.example.com/releases"
+  # CUSTOM_STORAGE_PUBLIC_BASE_URL: "https://downloads.example.com/releases"
 
 jobs:
   create-release:
@@ -78,11 +89,14 @@ jobs:
 
       - name: Publish release on Gitea
         run: |
-          RELEASE_PROVIDER=gitea \
+          RELEASE_PROVIDER="${{ env.RELEASE_PROVIDER }}" \
           GITEA_SERVER_URL="${{ github.server_url }}" \
           GITEA_REPOSITORY="${{ github.repository }}" \
           GITEA_REF="${{ github.ref }}" \
           GITEA_TOKEN="${{ secrets.GITEA_TOKEN }}" \
+          CUSTOM_STORAGE_UPLOAD_BASE_URL="${{ vars.CUSTOM_STORAGE_UPLOAD_BASE_URL }}" \
+          CUSTOM_STORAGE_PUBLIC_BASE_URL="${{ vars.CUSTOM_STORAGE_PUBLIC_BASE_URL }}" \
+          CUSTOM_STORAGE_TOKEN="${{ secrets.CUSTOM_STORAGE_TOKEN }}" \
           PROJECT_WORKSPACE="${{ github.workspace }}" \
           node /tmp/joomla-sync-tools/scripts/publish-release.js
 
