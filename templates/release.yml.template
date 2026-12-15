@@ -96,9 +96,9 @@ jobs:
             exit 1
           fi
 
-      - name: Create GitHub Release
+      - name: Publish Release
         run: |
-          node /tmp/joomla-sync-tools/scripts/create-release.js
+          RELEASE_PROVIDER=github node /tmp/joomla-sync-tools/scripts/publish-release.js
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}

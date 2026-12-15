@@ -1,6 +1,6 @@
 # Guía de Integración CI/CD
 
-Workflow automatizado para creación de releases en GitHub cuando se crean tags en el repositorio de extensiones Joomla.
+Workflow automatizado para creación de releases al hacer push de tags en repositorios de extensiones Joomla (GitHub, GitLab y Gitea).
 
 **[English Guide →](CI-CD-INTEGRATION.md)**
 
@@ -19,11 +19,11 @@ Workflow automatizado para creación de releases en GitHub cuando se crean tags 
 
 ## 🎯 Descripción General
 
-La integración CI/CD automatiza la creación de releases en GitHub cuando haces push de un tag a tu repositorio. El workflow:
+La integración CI/CD automatiza la creación de releases cuando haces push de un tag a tu repositorio. El workflow:
 
 1. **Empaqueta todas las extensiones Joomla** usando el script de empaquetado
 2. **Organiza los archivos** por tipo de extensión (componentes, módulos, plugins, etc.)
-3. **Crea un release en GitHub** con el nombre del tag
+3. **Crea un release en el proveedor configurado** con el nombre del tag
 4. **Adjunta todos los archivos ZIP** al release
 5. **Genera notas de release** automáticamente con información de versiones
 6. **Opcionalmente registra múltiples variantes de actualización** (por ejemplo `free` y `pro`)
@@ -45,7 +45,7 @@ git push origin v1.2.0
 
 Cuando se hace push de un tag:
 
-1. GitHub Actions dispara el workflow `create-release`
+1. El motor CI dispara el workflow/pipeline de release
 2. Se descarga el repositorio con todo el historial
 3. Se configura el entorno Node.js con dependencias cacheadas
 4. Se ejecuta el comando `npm run package` generando archivos ZIP
@@ -101,7 +101,7 @@ releases/
 
 ### Requisitos Previos
 
-- Repositorio GitHub con joomla-sync-tools configurado
+- Repositorio con CI configurado (GitHub/GitLab/Gitea) y joomla-sync-tools
 - `extensions-config.json` en la raíz del repositorio (o ruta personalizada en el workflow)
 - Archivo `.env` con `JOOMLA_ROOT` para ejecución local (CI lo genera en runtime)
 - Archivos de manifiesto válidos para todas las extensiones
@@ -117,7 +117,7 @@ v2.1.0
 v1.0.0-rc.1  (Candidato a release)
 ```
 
-El nombre del tag se usará como nombre del release y aparecerá en releases de GitHub.
+El nombre del tag se usará como nombre del release en el proveedor configurado.
 
 ### Estabilidad del servidor de actualizaciones
 
@@ -147,7 +147,11 @@ usando `extensions-config.json` (`extensionsRoot` + rutas de extensiones).
 
 ### Configuración Manual
 
-El archivo de workflow ya está creado en `.github/workflows/release.yml`. No se requiere configuración adicional más allá de la configuración estándar del proyecto.
+Plantillas disponibles:
+
+- GitHub Actions: `templates/release.yml.template` → `.github/workflows/release.yml`
+- GitLab CI: `templates/gitlab-ci.template.yml` → `.gitlab-ci.yml`
+- Gitea Actions: `templates/gitea-release.yml.template` → `.gitea/workflows/release.yml`
 
 ---
 
@@ -155,20 +159,24 @@ El archivo de workflow ya está creado en `.github/workflows/release.yml`. No se
 
 ### Ubicación del Archivo de Workflow
 
-`.github/workflows/release.yml`
+Depende del proveedor CI:
+
+- GitHub Actions: `.github/workflows/release.yml`
+- GitLab CI: `.gitlab-ci.yml`
+- Gitea Actions: `.gitea/workflows/release.yml`
 
 ### Disparadores del Workflow
 
-El workflow se ejecuta cuando:
+El workflow/pipeline se ejecuta cuando:
 - **Se hace push de un tag**: Cualquier tag que coincida con el patrón `v*` (ej: `v1.0.0`)
 
 ### Pasos del Workflow
 
 1. **Checkout**: Clona el repositorio con historial completo
-2. **Setup Node.js**: Instala Node.js 22 con caché de npm
+2. **Setup Node.js**: Instala Node.js 22
 3. **Instalar Dependencias**: Ejecuta `npm install --production`
 4. **Empaquetar Extensiones**: Ejecuta `npm run package` para generar ZIPs
-5. **Crear Release**: Ejecuta `create-release.js` para crear el release en GitHub
+5. **Publicar Release**: Ejecuta `publish-release.js` para publicar en GitHub/GitLab/Gitea
 6. **Registrar release(s) en update server**:
    - Modo legacy: un registro
    - Modo variantes: iteración sobre `UPDATE_VARIANTS` (CSV, ej. `free,pro`)

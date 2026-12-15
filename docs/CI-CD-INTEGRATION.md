@@ -1,6 +1,6 @@
 # CI/CD Integration Guide
 
-Automated release creation workflow for Joomla extensions using GitHub Actions.
+Automated tag-based release workflow for Joomla extensions on GitHub, GitLab, and Gitea.
 
 **[Guía en Español →](CI-CD-INTEGRATION_ES.md)**
 
@@ -19,11 +19,11 @@ Automated release creation workflow for Joomla extensions using GitHub Actions.
 
 ## 🎯 Overview
 
-The CI/CD integration automates the creation of GitHub releases whenever you push a tag to your repository. The workflow:
+The CI/CD integration automates release creation whenever you push a tag to your repository. The workflow:
 
 1. **Packages all Joomla extensions** using the packaging script
 2. **Organizes artifacts** by extension type (components, modules, plugins, etc.)
-3. **Creates a GitHub Release** with the tag name
+3. **Creates a release on the configured provider** with the tag name
 4. **Attaches all ZIP files** to the release
 5. **Generates release notes** automatically with version information
 6. **Optionally registers multiple update variants** (for example `free` and `pro`)
@@ -45,7 +45,7 @@ git push origin v1.2.0
 
 When a tag is pushed:
 
-1. GitHub Actions triggers the `create-release` workflow
+1. Your CI engine triggers the release workflow/pipeline
 2. Repository is checked out with full history
 3. Node.js environment is set up with dependencies cached
 4. `npm run package` command runs and generates ZIP files
@@ -101,7 +101,7 @@ releases/
 
 ### Prerequisites
 
-- GitHub repository with joomla-sync-tools configured
+- Repository with CI configured (GitHub/GitLab/Gitea) and joomla-sync-tools
 - `extensions-config.json` in repository root (or custom path in workflow)
 - `.env` with `JOOMLA_ROOT` for local runs (CI creates it at runtime)
 - Valid manifest files for all extensions
@@ -117,7 +117,7 @@ v2.1.0
 v1.0.0-rc.1  (Release candidate)
 ```
 
-The tag name will be used as the release name and will appear in GitHub releases.
+The tag name will be used as the release name in the configured provider.
 
 ### Update Server Stability
 
@@ -147,7 +147,11 @@ Keep non-sensitive update-server settings in extension-local
 
 ### Manual Setup
 
-The workflow file is already created at `.github/workflows/release.yml`. No additional setup is required beyond the standard project configuration.
+Available templates:
+
+- GitHub Actions: `templates/release.yml.template` → `.github/workflows/release.yml`
+- GitLab CI: `templates/gitlab-ci.template.yml` → `.gitlab-ci.yml`
+- Gitea Actions: `templates/gitea-release.yml.template` → `.gitea/workflows/release.yml`
 
 ---
 
@@ -155,20 +159,24 @@ The workflow file is already created at `.github/workflows/release.yml`. No addi
 
 ### Workflow File Location
 
-`.github/workflows/release.yml`
+Depends on your CI provider:
+
+- GitHub Actions: `.github/workflows/release.yml`
+- GitLab CI: `.gitlab-ci.yml`
+- Gitea Actions: `.gitea/workflows/release.yml`
 
 ### Workflow Triggers
 
-The workflow runs on:
+The workflow/pipeline runs on:
 - **Tag push**: Any tag matching `v*` pattern (e.g., `v1.0.0`)
 
 ### Workflow Steps
 
 1. **Checkout**: Clones repository with full history
-2. **Setup Node.js**: Installs Node.js 22 with npm cache
+2. **Setup Node.js**: Installs Node.js 22
 3. **Install Dependencies**: Runs `npm install --production`
 4. **Package Extensions**: Runs `npm run package` to generate ZIPs
-5. **Create Release**: Runs `create-release.js` to create GitHub release
+5. **Publish Release**: Runs `publish-release.js` for GitHub/GitLab/Gitea publishing
 6. **Register Update Release(s)**:
    - Legacy mode: one registration
    - Variant mode: loop over `UPDATE_VARIANTS` (CSV, e.g. `free,pro`)

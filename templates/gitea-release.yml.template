@@ -1,0 +1,116 @@
+# ==============================================================
+# Gitea Actions Template - Joomla Extensions Package
+# ==============================================================
+#
+# INSTRUCCIONES:
+# 1. Copia templates/extensions-config.template.json a extensions-config.json
+# 2. Personaliza extensions-config.json y release-config.json por extensión
+# 3. Guarda este archivo como .gitea/workflows/release.yml
+# 4. Haz push de un tag: git tag vX.X.X && git push origin vX.X.X
+
+name: Create Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+env:
+  EXTENSIONS_CONFIG_FILE: "extensions-config.json"
+  PROJECT_ENV_FILE: ".env"
+  UPDATE_VARIANTS: ""
+
+jobs:
+  create-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Checkout and setup joomla-sync-tools
+        run: |
+          cd /tmp
+          git clone https://github.com/maikol-ortigueira/joomla-sync-tools.git
+          cd joomla-sync-tools
+          npm install --production
+          echo "✓ joomla-sync-tools ready"
+
+      - name: Prepare directories
+        run: |
+          mkdir -p "${{ github.workspace }}/releases"
+          mkdir -p /tmp/joomla-ci
+          echo "✓ Directories created"
+
+      - name: Validate project configuration files
+        run: |
+          test -f "${{ github.workspace }}/${{ env.EXTENSIONS_CONFIG_FILE }}" || (echo "✗ Missing ${{ env.EXTENSIONS_CONFIG_FILE }}" && exit 1)
+          echo "✓ Found ${{ env.EXTENSIONS_CONFIG_FILE }}"
+
+      - name: Create runtime .env files
+        run: |
+          cat > /tmp/joomla-sync-tools/.env <<'DOTENV'
+          PROJECT_PATH=${{ github.workspace }}
+          JOOMLA_ROOT=/tmp/joomla-ci
+          SYNC_MODE=none
+          LOG_LEVEL=info
+          DOTENV
+
+          cat > "${{ github.workspace }}/${{ env.PROJECT_ENV_FILE }}" <<'DOTENV'
+          JOOMLA_ROOT=/tmp/joomla-ci
+          DOTENV
+
+      - name: Run package script
+        run: |
+          cd "${{ github.workspace }}"
+          node /tmp/joomla-sync-tools/scripts/package.js
+
+      - name: Verify releases directory
+        run: |
+          test -d "${{ github.workspace }}/releases" || (echo "✗ releases directory not found" && exit 1)
+          find "${{ github.workspace }}/releases" -type f -name "*.zip" | sort
+
+      - name: Publish release on Gitea
+        run: |
+          RELEASE_PROVIDER=gitea \
+          GITEA_SERVER_URL="${{ github.server_url }}" \
+          GITEA_REPOSITORY="${{ github.repository }}" \
+          GITEA_REF="${{ github.ref }}" \
+          GITEA_TOKEN="${{ secrets.GITEA_TOKEN }}" \
+          PROJECT_WORKSPACE="${{ github.workspace }}" \
+          node /tmp/joomla-sync-tools/scripts/publish-release.js
+
+      - name: Register release on update server
+        run: |
+          set -euo pipefail
+          variants="${{ env.UPDATE_VARIANTS }}"
+          if [ -z "${variants}" ]; then
+            PROJECT_WORKSPACE="${{ github.workspace }}" \
+            GITHUB_REF="${{ github.ref }}" \
+            node /tmp/joomla-sync-tools/scripts/register-update-release.js
+            exit 0
+          fi
+
+          OLDIFS="$IFS"
+          IFS=','
+          for raw_variant in ${variants}; do
+            variant="$(echo "${raw_variant}" | xargs)"
+            if [ -z "${variant}" ]; then
+              continue
+            fi
+            PROJECT_WORKSPACE="${{ github.workspace }}" \
+            GITHUB_REF="${{ github.ref }}" \
+            UPDATE_VARIANT="${variant}" \
+            node /tmp/joomla-sync-tools/scripts/register-update-release.js
+          done
+          IFS="$OLDIFS"
+        env:
+          UPDATES_SERVER_API_TOKEN: ${{ secrets.UPDATES_SERVER_API_TOKEN }}
+          UPDATE_STABILITY: ${{ vars.UPDATE_STABILITY }}
+
