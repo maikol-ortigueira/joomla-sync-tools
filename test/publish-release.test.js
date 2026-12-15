@@ -9,6 +9,7 @@ const {
 const GitHubPublisher = require('../lib/release/publishers/github');
 const GitLabPublisher = require('../lib/release/publishers/gitlab');
 const GiteaPublisher = require('../lib/release/publishers/gitea');
+const CustomStoragePublisher = require('../lib/release/publishers/custom-storage');
 
 test('resolves publish context from environment', () => {
   const context = resolveContextFromEnv({
@@ -30,6 +31,10 @@ test('detects provider from explicit env and CI defaults', () => {
   assert.equal(detectReleaseProvider({ GITLAB_CI: 'true' }), 'gitlab');
   assert.equal(detectReleaseProvider({ GITEA_ACTIONS: 'true' }), 'gitea');
   assert.equal(detectReleaseProvider({ GITEA_SERVER_URL: 'https://gitea.local' }), 'gitea');
+  assert.equal(detectReleaseProvider({
+    CUSTOM_STORAGE_UPLOAD_BASE_URL: 'https://uploads.example.com/releases',
+    CUSTOM_STORAGE_PUBLIC_BASE_URL: 'https://downloads.example.com/releases'
+  }), 'custom');
   assert.equal(detectReleaseProvider({}), 'github');
 });
 
@@ -65,6 +70,16 @@ test('creates provider-specific publisher instances', () => {
   const giteaResult = createPublisher(giteaContext);
   assert.equal(giteaResult.provider, 'gitea');
   assert.ok(giteaResult.publisher instanceof GiteaPublisher);
+
+  const customContext = resolveContextFromEnv({
+    RELEASE_PROVIDER: 'custom',
+    CUSTOM_STORAGE_UPLOAD_BASE_URL: 'https://uploads.example.com/releases',
+    CUSTOM_STORAGE_PUBLIC_BASE_URL: 'https://downloads.example.com/releases',
+    CUSTOM_STORAGE_TAG: 'v1.0.0'
+  });
+  const customResult = createPublisher(customContext);
+  assert.equal(customResult.provider, 'custom-storage');
+  assert.ok(customResult.publisher instanceof CustomStoragePublisher);
 });
 
 test('throws for unsupported release provider', () => {

@@ -5,6 +5,7 @@ const path = require('path');
 const GitHubPublisher = require('../lib/release/publishers/github');
 const GitLabPublisher = require('../lib/release/publishers/gitlab');
 const GiteaPublisher = require('../lib/release/publishers/gitea');
+const CustomStoragePublisher = require('../lib/release/publishers/custom-storage');
 const { findReleaseAssets } = require('../lib/release/release-assets');
 const { generateReleaseNotes } = require('../lib/release/release-notes');
 const { buildPublishedArtifacts, writePublishedArtifacts } = require('../lib/release/published-artifacts');
@@ -44,6 +45,12 @@ function resolveContextFromEnv(env = process.env) {
       repo,
       token: env.GITEA_TOKEN || '',
       ref: env.GITEA_REF || env.GITHUB_REF || ''
+    },
+    customStorage: {
+      uploadBaseUrl: env.CUSTOM_STORAGE_UPLOAD_BASE_URL || '',
+      publicBaseUrl: env.CUSTOM_STORAGE_PUBLIC_BASE_URL || '',
+      token: env.CUSTOM_STORAGE_TOKEN || '',
+      ref: env.CUSTOM_STORAGE_TAG || env.CI_COMMIT_TAG || env.GITEA_REF || env.GITHUB_REF || ''
     }
   };
 }
@@ -58,6 +65,9 @@ function detectReleaseProvider(env = process.env) {
   }
   if (env.GITEA_ACTIONS === 'true' || env.GITEA_SERVER_URL) {
     return 'gitea';
+  }
+  if (env.CUSTOM_STORAGE_UPLOAD_BASE_URL || env.CUSTOM_STORAGE_PUBLIC_BASE_URL) {
+    return 'custom';
   }
   return 'github';
 }
@@ -78,6 +88,12 @@ function createPublisher(context) {
       return {
         provider: 'gitea',
         publisher: new GiteaPublisher(context.gitea)
+      };
+    case 'custom':
+    case 'custom-storage':
+      return {
+        provider: 'custom-storage',
+        publisher: new CustomStoragePublisher(context.customStorage)
       };
     default:
       throw new Error(`RELEASE_PROVIDER no soportado: ${context.releaseProvider}`);

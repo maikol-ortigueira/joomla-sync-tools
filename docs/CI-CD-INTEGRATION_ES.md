@@ -1,6 +1,6 @@
 # Guía de Integración CI/CD
 
-Workflow automatizado para creación de releases al hacer push de tags en repositorios de extensiones Joomla (GitHub, GitLab y Gitea).
+Workflow automatizado para creación de releases al hacer push de tags en repositorios de extensiones Joomla (GitHub, GitLab y Gitea), con opción de publicar artefactos en almacenamiento propio.
 
 **[English Guide →](CI-CD-INTEGRATION.md)**
 
@@ -23,7 +23,7 @@ La integración CI/CD automatiza la creación de releases cuando haces push de u
 
 1. **Empaqueta todas las extensiones Joomla** usando el script de empaquetado
 2. **Organiza los archivos** por tipo de extensión (componentes, módulos, plugins, etc.)
-3. **Crea un release en el proveedor configurado** con el nombre del tag
+3. **Publica artefactos en el destino configurado** (release del proveedor o storage propio)
 4. **Adjunta todos los archivos ZIP** al release
 5. **Genera notas de release** automáticamente con información de versiones
 6. **Opcionalmente registra múltiples variantes de actualización** (por ejemplo `free` y `pro`)
@@ -152,6 +152,13 @@ Plantillas disponibles:
 - GitHub Actions: `templates/release.yml.template` → `.github/workflows/release.yml`
 - GitLab CI: `templates/gitlab-ci.template.yml` → `.gitlab-ci.yml`
 - Gitea Actions: `templates/gitea-release.yml.template` → `.gitea/workflows/release.yml`
+
+Para publicar en storage propio, usa:
+
+- `RELEASE_PROVIDER=custom`
+- `CUSTOM_STORAGE_UPLOAD_BASE_URL`
+- `CUSTOM_STORAGE_PUBLIC_BASE_URL`
+- `CUSTOM_STORAGE_TOKEN` (opcional)
 
 ---
 
