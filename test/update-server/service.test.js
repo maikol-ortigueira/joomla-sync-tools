@@ -320,3 +320,97 @@ test('download uses external asset URL when available', async () => {
   assert.equal(githubCalled, false);
   assert.equal(result.response.status, 200);
 });
+
+test('download uses provider headers for matching external asset host', async () => {
+  const release = {
+    id: 'release-id',
+    version: '1.2.0',
+    asset_name: 'pkg_example.v1.2.0.zip',
+    asset_download_url: 'https://gitlab.example.com/group/project/-/releases/v1.2.0/downloads/pkg_example.v1.2.0.zip',
+    published: true,
+    withdrawn_at: null
+  };
+  let fetchOptions;
+  const service = new UpdateService({
+    config: {
+      ...config,
+      externalAssetAuth: [{
+        provider: 'gitlab',
+        host: 'gitlab.example.com',
+        headers: {
+          'PRIVATE-TOKEN': 'gitlab-token'
+        }
+      }]
+    },
+    store: {
+      getExtension: async () => ({ ...extension, requires_license: false }),
+      getRelease: async () => release
+    },
+    githubClient: {}
+  });
+
+  service.fetch = async (url, options) => {
+    fetchOptions = options;
+    return new Response('zip-data', {
+      status: 200,
+      headers: {
+        'content-type': 'application/zip'
+      }
+    });
+  };
+
+  await service.download(
+    extension.slug,
+    release.version,
+    release.asset_name,
+    ''
+  );
+  assert.equal(fetchOptions.headers['PRIVATE-TOKEN'], 'gitlab-token');
+});
+
+test('download does not use provider headers for non-matching external asset host', async () => {
+  const release = {
+    id: 'release-id',
+    version: '1.2.0',
+    asset_name: 'pkg_example.v1.2.0.zip',
+    asset_download_url: 'https://downloads.example.com/pkg_example.v1.2.0.zip',
+    published: true,
+    withdrawn_at: null
+  };
+  let fetchOptions;
+  const service = new UpdateService({
+    config: {
+      ...config,
+      externalAssetAuth: [{
+        provider: 'gitlab',
+        host: 'gitlab.example.com',
+        headers: {
+          'PRIVATE-TOKEN': 'gitlab-token'
+        }
+      }]
+    },
+    store: {
+      getExtension: async () => ({ ...extension, requires_license: false }),
+      getRelease: async () => release
+    },
+    githubClient: {}
+  });
+
+  service.fetch = async (url, options) => {
+    fetchOptions = options;
+    return new Response('zip-data', {
+      status: 200,
+      headers: {
+        'content-type': 'application/zip'
+      }
+    });
+  };
+
+  await service.download(
+    extension.slug,
+    release.version,
+    release.asset_name,
+    ''
+  );
+  assert.equal(fetchOptions, undefined);
+});
