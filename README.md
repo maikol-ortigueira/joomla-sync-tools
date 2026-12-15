@@ -16,6 +16,7 @@ A professional and reusable system for synchronizing files and packaging Joomla 
   - Extract versions from manifest files
   - Compatible with Joomla 3.x, 4.x, and 5.x
   - Automatic manifest date updates
+  - Optional Free/Pro variant staging from one repository
 - 🌐 **Full support** for:
   - Components
   - Modules (Frontend & Backend)

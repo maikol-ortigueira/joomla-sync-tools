@@ -11,6 +11,10 @@
 env:
   EXTENSIONS_CONFIG_FILE: "extensions-config.json"
   PROJECT_ENV_FILE: ".env"
+  # Opcional: lista CSV de variantes para registrar en el update server.
+  # Ejemplo: "free,pro"
+  # Si está vacío, registra una sola vez (modo legacy).
+  UPDATE_VARIANTS: ""
 
 name: Create Release
 
@@ -102,7 +106,26 @@ jobs:
           GITHUB_WORKSPACE: ${{ github.workspace }}
 
       - name: Register release on update server
-        run: node /tmp/joomla-sync-tools/scripts/register-update-release.js
+        run: |
+          set -euo pipefail
+          variants="${{ env.UPDATE_VARIANTS }}"
+          if [ -z "${variants}" ]; then
+            echo "Registering legacy release (single extension)"
+            node /tmp/joomla-sync-tools/scripts/register-update-release.js
+            exit 0
+          fi
+
+          OLDIFS="$IFS"
+          IFS=','
+          for raw_variant in ${variants}; do
+            variant="$(echo "${raw_variant}" | xargs)"
+            if [ -z "${variant}" ]; then
+              continue
+            fi
+            echo "Registering variant: ${variant}"
+            UPDATE_VARIANT="${variant}" node /tmp/joomla-sync-tools/scripts/register-update-release.js
+          done
+          IFS="$OLDIFS"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
@@ -110,8 +133,11 @@ jobs:
           UPDATES_SERVER_API_TOKEN: ${{ secrets.UPDATES_SERVER_API_TOKEN }}
           UPDATE_STABILITY: ${{ vars.UPDATE_STABILITY }}
           PROJECT_WORKSPACE: ${{ github.workspace }}
+          UPDATE_VARIANTS: ${{ env.UPDATE_VARIANTS }}
           # Opcional para forzar un release-config.json específico:
           # UPDATES_CONFIG_FILE: joomla_extensions/packages/mi_extension/release-config.json
+          # Opcional para flujo single-variant:
+          # UPDATE_VARIANT: free
 
       - name: Upload release artifacts
         if: failure()

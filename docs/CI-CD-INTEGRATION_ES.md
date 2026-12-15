@@ -26,6 +26,7 @@ La integración CI/CD automatiza la creación de releases en GitHub cuando haces
 3. **Crea un release en GitHub** con el nombre del tag
 4. **Adjunta todos los archivos ZIP** al release
 5. **Genera notas de release** automáticamente con información de versiones
+6. **Opcionalmente registra múltiples variantes de actualización** (por ejemplo `free` y `pro`)
 
 ---
 
@@ -145,7 +146,10 @@ El workflow se ejecuta cuando:
 3. **Instalar Dependencias**: Ejecuta `npm install --production`
 4. **Empaquetar Extensiones**: Ejecuta `npm run package` para generar ZIPs
 5. **Crear Release**: Ejecuta `create-release.js` para crear el release en GitHub
-6. **Cargar Artefactos**: En caso de fallo, carga los logs para debugging
+6. **Registrar release(s) en update server**:
+   - Modo legacy: un registro
+   - Modo variantes: iteración sobre `UPDATE_VARIANTS` (CSV, ej. `free,pro`)
+7. **Cargar Artefactos**: En caso de fallo, carga los logs para debugging
 
 ### Permisos
 
@@ -219,6 +223,17 @@ El workflow automáticamente configura estas variables de entorno:
 | `GITHUB_REPOSITORY` | Contexto de GitHub | Identificador del repositorio (owner/repo) |
 | `GITHUB_REF` | Contexto de GitHub | Referencia siendo pusheada (refs/tags/v1.0.0) |
 | `GITHUB_WORKSPACE` | Contexto de GitHub | Ruta del directorio de trabajo |
+
+Variables opcionales para variantes:
+
+| Variable | Propósito |
+|----------|-----------|
+| `UPDATE_VARIANTS` | Variantes separadas por coma a registrar (`free,pro`) |
+| `UPDATE_VARIANT` | Variante única explícita (usada por invocación) |
+
+Cuando se define `UPDATE_VARIANT`, `register-update-release.js` resuelve
+`UPDATES_CONFIG_FILE` desde `extensions-config.json -> variants.<name>.releaseConfigFile`
+salvo que `UPDATES_CONFIG_FILE` ya esté definido.
 
 ### Configuración del Proyecto
 

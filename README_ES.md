@@ -16,6 +16,7 @@ Sistema profesional y reutilizable para sincronización de archivos y empaquetad
   - Extrae versiones del manifest automáticamente
   - Compatible con Joomla 3.x, 4.x y 5.x
   - Actualización automática de fecha en el manifest
+  - Staging opcional de variantes Free/Pro desde un único repositorio
 - 🌐 **Soporte completo** para:
   - Componentes
   - Módulos (Frontend & Backend)

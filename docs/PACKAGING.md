@@ -50,6 +50,25 @@ This will:
 4. ✅ Update package manifest with new versions
 5. ✅ Update the creation date to today
 
+### Packaging Free/Pro Variants
+
+If `extensions-config.json` defines enabled `variants`, `npm run package` builds
+each variant in isolation and writes ZIPs under:
+
+```text
+releases/<variant>/...
+```
+
+Example:
+
+```text
+releases/free/packages/pkg_example-free.v1.2.3.zip
+releases/pro/packages/pkg_example-pro.v1.2.3.zip
+```
+
+Each variant is assembled in a temporary staging folder (`.build/variants/*`)
+using ordered `layers` and variant-specific `excludePatterns`.
+
 ### Output Location
 
 By default, packaged extensions are placed in:

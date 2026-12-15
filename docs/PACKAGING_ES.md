@@ -50,6 +50,25 @@ Esto hará:
 4. ✅ Actualizar el manifest del paquete con nuevas versiones
 5. ✅ Actualizar la fecha de creación a hoy
 
+### Empaquetado de variantes Free/Pro
+
+Si `extensions-config.json` define `variants` habilitadas, `npm run package`
+construye cada variante de forma aislada y escribe los ZIPs en:
+
+```text
+releases/<variante>/...
+```
+
+Ejemplo:
+
+```text
+releases/free/packages/pkg_example-free.v1.2.3.zip
+releases/pro/packages/pkg_example-pro.v1.2.3.zip
+```
+
+Cada variante se ensambla en staging temporal (`.build/variants/*`) usando
+`layers` ordenadas y `excludePatterns` específicas por variante.
+
 ### Ubicación de Salida
 
 Por defecto, las extensiones empaquetadas se colocan en:
