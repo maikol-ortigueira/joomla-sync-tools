@@ -49,8 +49,8 @@ When a tag is pushed:
 2. Repository is checked out with full history
 3. Node.js environment is set up with dependencies cached
 4. `npm run package` command runs and generates ZIP files
-5. `create-release.js` script creates the GitHub release
-6. All generated ZIP files are attached to the release
+5. `publish-release.js` publishes artifacts to the configured destination
+6. All generated ZIP files are attached to the release (when applicable)
 7. Release notes are automatically generated
 
 ### Release Structure
@@ -192,6 +192,20 @@ The workflow/pipeline runs on:
      those artifact URLs (without depending on GitHub release assets)
 7. **Upload Artifacts**: On failure, uploads logs for debugging
 
+### Operational deployment note (required for custom storage)
+
+If you register releases from `releases/published-artifacts.json` (external URLs),
+apply database migrations and restart the update server first:
+
+```bash
+# Local
+DATABASE_URL=postgres://... npm run update-server:migrate
+
+# Docker
+docker compose -f docker-compose.update-server.yml --profile tools run --rm migrate
+docker compose -f docker-compose.update-server.yml restart update-server
+```
+
 ### Permissions
 
 The workflow requires:
@@ -246,7 +260,7 @@ Released on 2024-12-15
 
 To customize release notes:
 
-1. Edit the `generateReleaseNotes()` method in `scripts/create-release.js`
+1. Edit the `generateReleaseNotes()` function in `lib/release/release-notes.js`
 2. Modify the note formatting or add custom information
 3. Test with a tag push to verify changes
 

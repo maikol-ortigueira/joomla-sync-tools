@@ -49,8 +49,8 @@ Cuando se hace push de un tag:
 2. Se descarga el repositorio con todo el historial
 3. Se configura el entorno Node.js con dependencias cacheadas
 4. Se ejecuta el comando `npm run package` generando archivos ZIP
-5. El script `create-release.js` crea el release en GitHub
-6. Se adjuntan todos los archivos ZIP generados al release
+5. El script `publish-release.js` publica los artefactos en el destino configurado
+6. Se adjuntan todos los archivos ZIP generados al release (si aplica)
 7. Se generan automáticamente las notas del release
 
 ### Estructura del Release
@@ -192,6 +192,20 @@ El workflow/pipeline se ejecuta cuando:
      esas URLs de descarga (sin depender de assets de GitHub)
 7. **Cargar Artefactos**: En caso de fallo, carga los logs para debugging
 
+### Nota operativa de despliegue (obligatoria para storage propio)
+
+Si vas a registrar releases desde `releases/published-artifacts.json` (URLs externas),
+primero aplica la migración de base de datos y reinicia el update server:
+
+```bash
+# Local
+DATABASE_URL=postgres://... npm run update-server:migrate
+
+# Docker
+docker compose -f docker-compose.update-server.yml --profile tools run --rm migrate
+docker compose -f docker-compose.update-server.yml restart update-server
+```
+
 ### Permisos
 
 El workflow requiere:
@@ -246,7 +260,7 @@ Publicado el 2024-12-15
 
 Para personalizar las notas del release:
 
-1. Edita el método `generateReleaseNotes()` en `scripts/create-release.js`
+1. Edita la función `generateReleaseNotes()` en `lib/release/release-notes.js`
 2. Modifica el formato de las notas o agrega información personalizada
 3. Prueba con un push de tag para verificar los cambios
 

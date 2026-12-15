@@ -93,6 +93,12 @@ docker compose -f docker-compose.update-server.yml up -d postgres
 docker compose -f docker-compose.update-server.yml --profile tools run --rm migrate
 ```
 
+After migrations, restart the update-server service so runtime code and schema stay aligned:
+
+```bash
+docker compose -f docker-compose.update-server.yml restart update-server
+```
+
 ## Docker deployment
 
 1. Ensure the external `proxy` Docker network exists:
