@@ -10,58 +10,59 @@ $ npm run setup:ci-cd
 ============================================================
 
 📝 Nombre del proyecto (ej: mi_proyecto): miproyecto
-👤 Propietario del repositorio (ej: tu_usuario): tu_usuario
-📦 Nombre del repositorio (ej: miproyecto): miproyecto
-
-📋 Extensiones del proyecto
-
-🔷 Componentes (nombre_carpeta,nombre_en_manifest - vacío si no): micomponente,com_micomponente
-  Formato: grupo:nombre_carpeta,nombre_en_manifest
-  Ejemplo: system:mi_plugin,plg_system_mi_plugin
-  Múltiples: separar por |
-🔌 Plugins (vacío si no): system:miplugin,plg_system_miplugin|webservices:miapi,plg_webservices_miapi
-📦 Módulos Frontend (nombre_carpeta - vacío si no): 
-📦 Módulos Backend (nombre_carpeta - vacío si no): 
-🎨 Templates Frontend (nombre_carpeta - vacío si no): 
-🎨 Templates Backend (nombre_carpeta - vacío si no): 
-📚 Librerías (nombre_carpeta - vacío si no): 
-📋 ¿Tiene package/distribución? (s/n): s
-  Nombre package (carpeta,nombre_en_manifest): miproyecto,pkg_miproyecto
+📁 Carpeta de extensiones relativa al repo [.] :
+🔷 COMPONENTS_DIR (ej: components/mi_proyecto): components/micomponente
+🔌 PLUGINS_DIR [plugins]:
+📦 MODULES_SITE_DIR [modules/site]:
+📦 MODULES_ADMIN_DIR [modules/admin]:
+🎨 TEMPLATES_SITE_DIR [templates/site]:
+🎨 TEMPLATES_ADMIN_DIR [templates/admin]:
+📚 LIBRARIES_DIR [libraries]:
+📋 PACKAGES_DIR [packages]:
+🖼️ MEDIA_DIR [media]:
 
 ✅ Configuración completada!
 
-📄 Archivo generado: .github/workflows/release.yml
+📄 Archivos generados:
+   - .github/workflows/release.yml
+   - extensions-config.json
+   - .env
 
 📌 Próximos pasos:
-   1. git add .github/
-   2. git commit -m "ci: Configurar GitHub Actions CI/CD"
-   3. git push
-   4. git tag vX.X.X && git push origin vX.X.X
+   1. Editar .env y definir JOOMLA_ROOT
+   2. Revisar extensions-config.json
+   3. git add .github/workflows/release.yml extensions-config.json .env
+   4. git commit -m "ci: Configurar pipeline de release"
 ```
 
-## Archivo Generado: `.github/workflows/release.yml`
+## Archivo generado: `.github/workflows/release.yml`
 
 ```yaml
 env:
-  PROJECT_NAME: "miproyecto"
-  OWNER: "tu_usuario"
-  REPO: "miproyecto"
-  
-  COMPONENTS: "micomponente,com_micomponente"
-  PLUGINS: "system:miplugin,plg_system_miplugin|webservices:miapi,plg_webservices_miapi"
-  
-  MODULES_SITE: ""
-  MODULES_ADMIN: ""
-  
-  TEMPLATES_SITE: ""
-  TEMPLATES_ADMIN: ""
-  
-  LIBRARIES: ""
-  
-  PACKAGE: "miproyecto,pkg_miproyecto"
+  EXTENSIONS_CONFIG_FILE: "extensions-config.json"
+  PROJECT_ENV_FILE: ".env"
+  UPDATE_VARIANTS: ""
 ```
 
-(Resto del workflow igual que template)
+## Archivo generado: `extensions-config.json` (ejemplo)
+
+```json
+{
+  "projectName": "miproyecto",
+  "extensionsRoot": ".",
+  "paths": {
+    "componentsDir": "components/micomponente",
+    "pluginsDir": "plugins",
+    "modulesSiteDir": "modules/site",
+    "modulesAdminDir": "modules/admin",
+    "templatesSiteDir": "templates/site",
+    "templatesAdminDir": "templates/admin",
+    "librariesDir": "libraries",
+    "packagesDir": "packages",
+    "mediaDir": "media"
+  }
+}
+```
 
 ## Resultado en GitHub
 
@@ -93,16 +94,15 @@ Release v1.0.0
 
 ## Modificar Configuración Después
 
-Si posteriormente añades nuevas extensiones, solo necesitas editar las variables en el archivo `.github/workflows/release.yml`:
+Si posteriormente añades nuevas extensiones o rutas, edita `extensions-config.json`.
+No necesitas tocar la estructura del workflow.
 
-```yaml
-env:
-  # Añadir nuevo componente
-  COMPONENTS: "micomponente,com_micomponente"
-  
-  # Añadir nuevo plugin
-  PLUGINS: "system:miplugin,plg_system_miplugin|webservices:miapi,plg_webservices_miapi|system:nuevo,plg_system_nuevo"
+```json
+{
+  "paths": {
+    "componentsDir": "components/micomponente",
+    "pluginsDir": "plugins"
+  }
+}
 ```
-
-¡Sin necesidad de editar el workflow completo!
 

@@ -42,6 +42,9 @@ SYNC_MODE=watch-sync
 npm run sync
 ```
 
+> **Note:** sync modes operate on the base project structure. `variants`
+> (`free`/`pro`) are currently packaging-only and are not applied in watch/copy/symlinks sync.
+
 **Behavior:**
 - Watches for file changes in your development directories
 - Automatically copies or symlinks changes to Joomla
@@ -153,20 +156,24 @@ plugins/myplugin/
 
 ```
 Your structure:          Joomla destination:
-modules/mymodule/
-├── admin/              →    administrator/modules/mod_mymodule/
-├── site/               →    modules/mod_mymodule/
-└── language/           →    administrator/language/ or language/
+modules/site/mod_mymodule/   →   modules/mod_mymodule/
+modules/admin/mod_mymodule/  →   administrator/modules/mod_mymodule/
+
+Site module language:
+modules/site/mod_mymodule/language/<tag>/   →   language/<tag>/
+
+Admin module language:
+modules/admin/mod_mymodule/language/<tag>/  →   administrator/language/<tag>/
 ```
 
 ### Templates
 
 ```
 Your structure:          Joomla destination:
-templates/mytemplate/   →    templates/mytemplate/
+templates/site/mytemplate/    →   templates/mytemplate/
 
 Admin templates:
-templates/mytemplate/   →    administrator/templates/mytemplate/
+templates/admin/mytemplate/   →   administrator/templates/mytemplate/
 ```
 
 ---
@@ -175,53 +182,61 @@ templates/mytemplate/   →    administrator/templates/mytemplate/
 
 ### Environment Variables
 
-The `.env` file controls all synchronization behavior:
+Synchronization uses two configuration layers:
+
+1. **`joomla-sync-tools/.env` (system)**  
+   Defines the active project and sync mode.
+
+2. **`<your-project>/extensions-config.json` (project)**  
+   Defines extension paths and enabled selections.
+
+3. **`<your-project>/.env` (project)**  
+   Defines `JOOMLA_ROOT`.
+
+Minimal system `.env` example:
 
 ```env
-# Joomla Installation
-JOOMLA_ROOT=/path/to/joomla
-PROJECT_NAME=myproject
-
-# Synchronization Mode
-SYNC_MODE=watch-sync              # watch-sync, copy, or symlinks
-
-# Component Settings
-COMPONENTS_DIR=components/mycomp
-COMPONENTS_ENABLED=true
-
-# Module Settings
-MODULES_DIR=modules/mymodule
-MODULES_ENABLED=true
-
-# Plugin Settings
-PLUGINS_DIR=plugins/myplugin
-PLUGINS_GROUP=system              # Group: content, system, etc.
-PLUGINS_ENABLED=true
-
-# Template Settings
-TEMPLATES_DIR=templates/mytemplate
-TEMPLATES_ENVIRONMENT=site        # site or admin
-TEMPLATES_ENABLED=true
-
-# Library Settings
-LIBRARIES_DIR=libraries/mylib
-LIBRARIES_ENABLED=true
-
-# Package Settings
-PACKAGES_DIR=packages/mypkg
-PACKAGES_ENABLED=true
-
-# Logging
-LOG_LEVEL=info                    # debug, info, warn, error
+PROJECT_PATH=/path/to/your/project
+SYNC_MODE=watch-sync
+LOG_LEVEL=info
 ```
+
+Minimal project `.env` example:
+
+```env
+JOOMLA_ROOT=/path/to/joomla
+```
+
+`extensions-config.json` example:
+
+```json
+{
+  "extensionsRoot": ".",
+  "paths": {
+    "componentsDir": "components/com_myapp",
+    "modulesSiteDir": "modules/site",
+    "modulesAdminDir": "modules/admin",
+    "pluginsDir": "plugins"
+  },
+  "enabled": {
+    "components": ["com_myapp"],
+    "modules": { "site": ["mod_my_module"], "admin": [] },
+    "plugins": { "system": ["my_plugin"] }
+  }
+}
+```
+
+> **Compatibility:** legacy `.env` extension variables are still supported, but
+> the recommended setup is `extensions-config.json` + project `.env` only for `JOOMLA_ROOT`.
 
 ### Configuration Best Practices
 
-1. **Keep one `.env` per project** - Use different directories for each project
-2. **Use absolute paths** - Relative paths can cause confusion
-3. **Enable only needed extensions** - Reduces sync overhead
-4. **Test in development first** - Always test in a local environment
-5. **Backup Joomla before syncing** - Protect your installation
+1. **Use `extensions-config.json` as the source of truth** - Define paths and enabled extensions there.
+2. **Keep project `.env` minimal** - Only `JOOMLA_ROOT`.
+3. **Switch projects with `switch-project.sh`** - Avoid manual `PROJECT_PATH` edits.
+4. **Enable only needed extensions** - Reduces sync overhead.
+5. **Test in development first** - Always test in a local environment.
+6. **Backup Joomla before syncing** - Protect your installation.
 
 ---
 
@@ -229,48 +244,51 @@ LOG_LEVEL=info                    # debug, info, warn, error
 
 ### Example 1: Component Development
 
-```env
-JOOMLA_ROOT=/home/dev/joomla
-PROJECT_NAME=com_myapp
-SYNC_MODE=watch-sync
-LOG_LEVEL=info
-
-COMPONENTS_DIR=components/com_myapp
-COMPONENTS_ENABLED=true
-
-MODULES_ENABLED=false
-PLUGINS_ENABLED=false
-TEMPLATES_ENABLED=false
+```json
+{
+  "extensionsRoot": ".",
+  "paths": {
+    "componentsDir": "components/com_myapp"
+  },
+  "enabled": {
+    "components": ["com_myapp"],
+    "modules": { "site": [], "admin": [] },
+    "plugins": {},
+    "templates": { "site": [], "admin": [] }
+  }
+}
 ```
 
 ### Example 2: Plugin System with Multiple Files
 
-```env
-JOOMLA_ROOT=/home/dev/joomla
-PROJECT_NAME=plg_system_maintenance
-SYNC_MODE=watch-sync
-
-PLUGINS_DIR=plugins/system_maintenance
-PLUGINS_GROUP=system
-PLUGINS_ENABLED=true
-
-COMPONENTS_ENABLED=false
-MODULES_ENABLED=false
+```json
+{
+  "extensionsRoot": ".",
+  "paths": {
+    "pluginsDir": "plugins"
+  },
+  "enabled": {
+    "components": false,
+    "modules": { "site": [], "admin": [] },
+    "plugins": { "system": ["maintenance"] }
+  }
+}
 ```
 
 ### Example 3: Template and Module Bundle
 
-```env
-JOOMLA_ROOT=/home/dev/joomla
-PROJECT_NAME=template_mydesign
-SYNC_MODE=watch-sync
-
-TEMPLATES_DIR=templates/mydesign
-TEMPLATES_ENVIRONMENT=site
-TEMPLATES_ENABLED=true
-
-MODULES_DIR=modules/template_helpers
-MODULES_ENABLED=true
+```json
+{
+  "extensionsRoot": ".",
+  "paths": {
+    "templatesSiteDir": "templates/site",
+    "modulesSiteDir": "modules/site"
+  },
+  "enabled": {
+    "templates": { "site": ["mydesign"], "admin": [] },
+    "modules": { "site": ["mod_template_helpers"], "admin": [] }
+  }
+}
 ```
 
 ---
@@ -342,14 +360,14 @@ MODULES_ENABLED=true
 
 ### Multiple Projects
 
-You can manage multiple projects by using different `.env` files:
+You can manage multiple projects by switching `PROJECT_PATH` in
+`joomla-sync-tools/.env` (recommended with `./scripts/switch-project.sh`):
 
 ```bash
-# Project 1
-PROJECT_NAME=project1 npm run sync
+# Switch active project
+./scripts/switch-project.sh
 
-# Project 2 (different .env location)
-cd /path/to/project2
+# Run sync from joomla-sync-tools
 npm run sync
 ```
 

@@ -150,7 +150,10 @@ releases/
 │   └── content/
 │       └── plg_content_myplugin.v2.0.0.zip
 ├── modules/
-│   └── mod_mymodule.v1.0.0.zip
+│   ├── site/
+│   │   └── mod_mymodule.v1.0.0.zip
+│   └── admin/
+│       └── mod_mymodule_admin.v1.0.0.zip
 └── packages/
     └── pkg_mypackage.v1.0.0.zip
 ```
@@ -200,10 +203,15 @@ plugins/<group>_<name>/
 
 **Directory structure:**
 ```
-modules/mod_mymodule/
-├── admin/
+modules/
 ├── site/
-└── language/
+│   └── mod_mymodule/
+│       ├── mod_mymodule.xml
+│       └── language/
+└── admin/
+    └── mod_mymodule_admin/
+        ├── mod_mymodule_admin.xml
+        └── language/
 ```
 
 ### Templates
@@ -214,11 +222,19 @@ modules/mod_mymodule/
 
 **Directory structure:**
 ```
-templates/mytheme/
-├── html/
-├── css/
-├── images/
-└── template.xml
+templates/
+├── site/
+│   └── mytheme/
+│       ├── html/
+│       ├── css/
+│       ├── images/
+│       └── template.xml
+└── admin/
+    └── mytheme_admin/
+        ├── html/
+        ├── css/
+        ├── images/
+        └── templateDetails.xml
 ```
 
 ### Packages
@@ -245,7 +261,7 @@ packages/pkg_complete/
 
 ### Version Extraction
 
-Versions are automatically extracted from manifest files. The system looks for:
+Versions are automatically extracted from each extension manifest.
 
 **XML manifest:** `<version>2.6.1</version>`
 
@@ -267,6 +283,24 @@ Component name: com_myapp
 Result: com_myapp.v2.6.1.zip
 ```
 
+### Wildcards (`{version}` and `{date}`)
+
+To auto-fill manifest values during packaging:
+
+- `<version>{version}</version>` or `<version></version>`
+- `<creationDate>{date}</creationDate>` or `<creationDate></creationDate>`
+
+Behavior:
+
+1. If `<version>` already has a fixed value (e.g. `2.6.1`), that value is used.
+2. If `{version}` is present or `<version>` is empty, the version is resolved in this order:
+   - `extensions-config.json` (`version`)
+   - project `.env` (`VERSION`)
+   - current `git tag`
+   - `VERSION` environment variable
+3. If version resolution fails when `{version}` is required, packaging fails.
+4. `{date}` is replaced with current date (YYYY-MM-DD) when present or empty.
+
 ### Version Format
 
 Versions follow semantic versioning format:
@@ -287,11 +321,15 @@ Examples:
 
 ### Automatic Updates
 
-When packaging a bundle/package, the system automatically updates:
+When packaging a package (`pkg_*`), the system automatically syncs the package
+manifest `<files>` block:
 
-1. **File names** - Uses normalized ZIP names
-2. **Version attributes** - Updates `version=""` attributes
-3. **Creation date** - Updates `<creationDate>` to today
+1. **Rebuilds `<file>` entries** from generated artifacts in `releases/`
+2. **Normalizes filenames** to base names without version (`.zip`)
+3. **Keeps type/context metadata** (`type`, `group`, `client`)
+
+> Note: in the current flow, package manifest `version=""` attributes and
+> `<creationDate>` are not auto-updated.
 
 ### Example Manifest Update
 
@@ -299,10 +337,9 @@ When packaging a bundle/package, the system automatically updates:
 ```xml
 <extension type="package" method="upgrade">
     <name>PKG_MYAPP</name>
-    <creationDate>2026-06-06</creationDate>
     <files>
-        <file id="com_myapp" type="component">old_component.zip</file>
-        <file id="myplugin" type="plugin" group="system">old_plugin.zip</file>
+        <file id="com_myapp" type="component">any.zip</file>
+        <file id="myplugin" type="plugin" group="system">other.zip</file>
     </files>
 </extension>
 ```
@@ -311,24 +348,13 @@ When packaging a bundle/package, the system automatically updates:
 ```xml
 <extension type="package" method="upgrade">
     <name>PKG_MYAPP</name>
-    <creationDate>2026-12-09</creationDate>
     <files>
-        <file id="com_myapp" type="component" version="2.6.1">com_myapp.v2.6.1.zip</file>
-        <file id="myplugin" type="plugin" group="system" version="1.0.0">plg_system_myplugin.v1.0.0.zip</file>
+        <file type="component" id="com_myapp">com_myapp.zip</file>
+        <file type="module" id="mod_mymodule" client="site">mod_mymodule.zip</file>
+        <file type="plugin" id="plg_system_myplugin" group="system">plg_system_myplugin.zip</file>
     </files>
 </extension>
 ```
-
-### Matching Logic
-
-The system uses intelligent matching to associate ZIPs with manifest entries:
-
-1. ✅ Exact ID match (highest priority)
-2. ✅ Prefix validation (com_, plg_[group]_, mod_, etc.)
-3. ✅ Group validation (for plugins)
-4. ✅ Semantic match (component parts matching)
-
-This ensures correct matching even with complex naming schemes.
 
 ---
 
@@ -347,19 +373,28 @@ your-project/
 │       ├── media/
 │       └── com_myext.xml
 ├── plugins/
-│   ├── system_myplugin/
-│   │   ├── system/
-│   │   │   └── myplugin/
-│   │   └── myplugin.xml
-│   └── content_filter/
-│       ├── content/
-│       │   └── filter/
-│       └── filter.xml
+│   ├── system/
+│   │   └── myplugin/
+│   │       ├── myplugin.xml
+│   │       └── language/
+│   └── content/
+│       └── myfilter/
+│           ├── myfilter.xml
+│           └── language/
 ├── modules/
-│   └── mod_helper/
-│       ├── admin/
-│       ├── site/
-│       └── mod_helper.xml
+│   ├── site/
+│   │   └── mod_helper/
+│   │       └── mod_helper.xml
+│   └── admin/
+│       └── mod_helper_admin/
+│           └── mod_helper_admin.xml
+├── templates/
+│   ├── site/
+│   │   └── mytheme/
+│   │       └── templateDetails.xml
+│   └── admin/
+│       └── myadmin/
+│           └── templateDetails.xml
 ├── packages/
 │   └── pkg_complete/
 │       └── pkg_complete.xml
@@ -367,25 +402,54 @@ your-project/
     ├── components/
     ├── plugins/
     ├── modules/
+    ├── templates/
     └── packages/
 ```
 
 ### Configuration
 
-Packaging is configured in `.env`:
+Recommended configuration: `extensions-config.json` (project `.env` is used for
+`JOOMLA_ROOT`).
+
+```json
+{
+  "extensionsRoot": ".",
+  "paths": {
+    "componentsDir": "components/com_myapp",
+    "pluginsDir": "plugins",
+    "modulesSiteDir": "modules/site",
+    "modulesAdminDir": "modules/admin",
+    "templatesSiteDir": "templates/site",
+    "templatesAdminDir": "templates/admin",
+    "packagesDir": "packages/pkg_complete"
+  },
+  "packaging": {
+    "outputDir": "releases",
+    "useVersion": true
+  }
+}
+```
+
+Minimal project `.env`:
+
+```env
+JOOMLA_ROOT=/path/to/joomla
+```
+
+Legacy compatibility (`.env` with paths):
 
 ```env
 # Project paths for packaging
 COMPONENTS_DIR=components/com_myapp
-PLUGINS_DIR=plugins/system_myplugin
-MODULES_DIR=modules/mod_helper
+PLUGINS_DIR=plugins
+MODULES_SITE_DIR=modules/site
+MODULES_ADMIN_DIR=modules/admin
+TEMPLATES_SITE_DIR=templates/site
+TEMPLATES_ADMIN_DIR=templates/admin
 PACKAGES_DIR=packages/pkg_complete
 
-# Package manifest (for bundle updates)
-PACKAGE_MANIFEST=packages/pkg_complete/pkg_complete.xml
-
 # Output directory for releases
-RELEASES_DIR=releases
+PACKAGE_OUTPUT_DIR=releases
 ```
 
 ---
@@ -394,13 +458,24 @@ RELEASES_DIR=releases
 
 ### Example 1: Single Component
 
-```bash
-# .env configured for single component
-COMPONENTS_DIR=components/com_myapp
-COMPONENTS_ENABLED=true
-MODULES_ENABLED=false
-PLUGINS_ENABLED=false
+`extensions-config.json`:
 
+```json
+{
+  "paths": {
+    "componentsDir": "components/com_myapp"
+  },
+  "enabled": {
+    "components": ["com_myapp"],
+    "modules": { "site": [], "admin": [] },
+    "plugins": false,
+    "templates": { "site": [], "admin": [] },
+    "packages": []
+  }
+}
+```
+
+```bash
 # Run packaging
 npm run package
 
@@ -410,15 +485,22 @@ npm run package
 
 ### Example 2: Component + Plugins Bundle
 
+`extensions-config.json`:
+
+```json
+{
+  "paths": {
+    "componentsDir": "components/com_myapp",
+    "pluginsDir": "plugins"
+  },
+  "enabled": {
+    "components": ["com_myapp"],
+    "plugins": { "system": ["helper"] }
+  }
+}
+```
+
 ```bash
-# .env configured for multiple extensions
-COMPONENTS_DIR=components/com_myapp
-COMPONENTS_ENABLED=true
-
-PLUGINS_DIR=plugins/system_helper
-PLUGINS_GROUP=system
-PLUGINS_ENABLED=true
-
 # Run packaging
 npm run package
 
@@ -429,27 +511,31 @@ npm run package
 
 ### Example 3: Complete Package with Auto-Update
 
+`extensions-config.json`:
+
+```json
+{
+  "paths": {
+    "componentsDir": "components/com_myapp",
+    "pluginsDir": "plugins",
+    "packagesDir": "packages"
+  },
+  "enabled": {
+    "components": ["com_myapp"],
+    "plugins": { "system": ["helper"] },
+    "packages": ["pkg_complete"]
+  }
+}
+```
+
 ```bash
-# .env configured for package bundle
-PACKAGES_DIR=packages/pkg_complete
-PACKAGES_ENABLED=true
-
-COMPONENTS_DIR=components/com_myapp
-COMPONENTS_ENABLED=true
-
-PLUGINS_DIR=plugins/system_helper
-PLUGINS_ENABLED=true
-
-PACKAGE_MANIFEST=packages/pkg_complete/pkg_complete.xml
-
 # Run packaging
 npm run package
 
 # Result:
 # - All extensions packaged
 # - releases/pkg_complete.v1.0.0.zip created
-# - Manifest updated with new ZIP names and versions
-# - Creation date updated to today
+# - Package manifest synced (normalized <files> block)
 ```
 
 ---
@@ -472,7 +558,12 @@ npm run package
    ls -la plugins/system_myplugin/
    ```
 
-3. Enable debug logging:
+3. Verify `extensions-config.json` has correct paths and `enabled` values:
+   ```bash
+   grep -n "componentsDir\\|pluginsDir\\|packagesDir\\|enabled" extensions-config.json
+   ```
+
+4. Enable debug logging:
    ```env
    LOG_LEVEL=debug
    ```
@@ -492,27 +583,24 @@ npm run package
    grep "<version>" components/com_myext/com_myext.xml
    ```
 
-3. Verify extension directory matches configuration:
-   ```env
-   COMPONENTS_DIR=components/com_myext  # Must match actual directory
+3. Verify extension path matches `extensions-config.json`:
+   ```bash
+   grep -n "componentsDir" extensions-config.json
    ```
+
+> Legacy compatibility: if you still use old path variables in `.env`, check `COMPONENTS_DIR`.
 
 ### Manifest not updating
 
 **Problem:** Package manifest doesn't get updated
 
 **Solution:**
-1. Ensure PACKAGE_MANIFEST is configured:
-   ```env
-   PACKAGE_MANIFEST=packages/pkg_complete/pkg_complete.xml
-   ```
-
-2. Verify manifest file exists and is readable:
+1. Verify the `pkg_*.xml` file exists inside the package directory:
    ```bash
    ls -la packages/pkg_complete/pkg_complete.xml
    ```
 
-3. Check permissions:
+2. Check permissions:
    ```bash
    chmod 644 packages/pkg_complete/pkg_complete.xml
    ```
@@ -553,11 +641,11 @@ JOOMLA EXTENSION PACKAGER v1.0.0
 [14:32:12] ✓ Packaging completed: 2 success, 0 errors
 
 ============================================================
-Updating package manifest
+Updating package manifests
 ============================================================
 
-[14:32:12] ℹ   📅 Creation date: 2026-06-06 → 2026-12-09
-[14:32:12] ✓ ✓ Manifest updated correctly
+[14:32:12] ℹ Manifest: packages/pkg_complete/pkg_complete.xml
+[14:32:12] ✓ ✓ Synced entries: 2
 ```
 
 ---
@@ -568,14 +656,22 @@ Updating package manifest
 
 Package all extensions at once:
 
-```bash
-# Configure all extensions in .env
-COMPONENTS_ENABLED=true
-MODULES_ENABLED=true
-PLUGINS_ENABLED=true
-TEMPLATES_ENABLED=true
-PACKAGES_ENABLED=true
+`extensions-config.json`:
 
+```json
+{
+  "enabled": {
+    "components": true,
+    "modules": { "site": true, "admin": true },
+    "plugins": true,
+    "templates": { "site": true, "admin": true },
+    "libraries": true,
+    "packages": true
+  }
+}
+```
+
+```bash
 # Run once
 npm run package
 

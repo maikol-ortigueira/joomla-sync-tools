@@ -55,7 +55,7 @@ When a tag is pushed:
 
 ### Release Structure
 
-Releases are organized by extension type:
+Releases are organized by extension type and context (when applicable):
 
 ```
 releases/
@@ -63,13 +63,36 @@ releases/
 │   ├── com_mycomponent.v1.0.0.zip
 │   └── com_another.v2.1.0.zip
 ├── modules/
-│   └── mod_mymodule.v1.5.0.zip
+│   ├── site/
+│   │   └── mod_mymodule.v1.5.0.zip
+│   └── admin/
+│       └── mod_mymodule_admin.v1.5.0.zip
 ├── plugins/
-│   ├── plg_system_myplugin.v1.0.0.zip
-│   ├── plg_webservices_api.v2.0.0.zip
-│   └── plg_search_finder.v1.2.0.zip
+│   ├── system/
+│   │   └── plg_system_myplugin.v1.0.0.zip
+│   ├── webservices/
+│   │   └── plg_webservices_api.v2.0.0.zip
+│   └── search/
+│       └── plg_search_finder.v1.2.0.zip
+├── templates/
+│   ├── site/
+│   │   └── tpl_mytheme.v1.0.0.zip
+│   └── admin/
+│       └── tpl_myadmin.v1.0.0.zip
+├── libraries/
+│   └── lib_mylibrary.v1.0.0.zip
 └── packages/
     └── pkg_mypackage.v1.0.0.zip
+```
+
+If `variants` are enabled, output is split by variant:
+
+```
+releases/
+├── free/
+│   └── ...
+└── pro/
+    └── ...
 ```
 
 ---
@@ -237,16 +260,14 @@ unless `UPDATES_CONFIG_FILE` is already defined.
 
 ### Project Configuration
 
-Ensure your `.env` file includes:
+Ensure your project `.env` file includes at least:
 
 ```env
-# Package output directory
-PACKAGE_OUTPUT_DIR=releases
-
-# Project configuration
-PROJECT_NAME=My Project
 JOOMLA_ROOT=/path/to/joomla
 ```
+
+`PROJECT_NAME`, extension paths, and enabled sections should be defined in
+`extensions-config.json`.
 
 ---
 

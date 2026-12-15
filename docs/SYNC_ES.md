@@ -42,6 +42,10 @@ SYNC_MODE=watch-sync
 npm run sync
 ```
 
+> **Nota:** los modos de sincronización operan sobre la estructura base del
+> proyecto. Actualmente `variants` (`free`/`pro`) se aplican solo en empaquetado,
+> no en sync watch/copy/symlinks.
+
 **Comportamiento:**
 - Vigila cambios de archivos en tus directorios de desarrollo
 - Copia o vincula cambios automáticamente a Joomla
@@ -153,20 +157,24 @@ plugins/miplugin/
 
 ```
 Tu estructura:          Destino en Joomla:
-modules/mimodulo/
-├── admin/              →    administrator/modules/mod_mimodulo/
-├── site/               →    modules/mod_mimodulo/
-└── language/           →    administrator/language/ o language/
+modules/site/mod_mimodulo/   →   modules/mod_mimodulo/
+modules/admin/mod_mimodulo/  →   administrator/modules/mod_mimodulo/
+
+Idioma módulo site:
+modules/site/mod_mimodulo/language/<tag>/   →   language/<tag>/
+
+Idioma módulo admin:
+modules/admin/mod_mimodulo/language/<tag>/  →   administrator/language/<tag>/
 ```
 
 ### Plantillas
 
 ```
 Tu estructura:          Destino en Joomla:
-templates/miplantilla/  →    templates/miplantilla/
+templates/site/miplantilla/   →   templates/miplantilla/
 
 Plantillas de admin:
-templates/miplantilla/  →    administrator/templates/miplantilla/
+templates/admin/miplantilla/  →   administrator/templates/miplantilla/
 ```
 
 ---
@@ -175,53 +183,62 @@ templates/miplantilla/  →    administrator/templates/miplantilla/
 
 ### Variables de Entorno
 
-El archivo `.env` controla todo el comportamiento de sincronización:
+La sincronización usa dos niveles de configuración:
+
+1. **`joomla-sync-tools/.env` (sistema)**  
+   Define el proyecto activo y modo de sync.
+
+2. **`<tu-proyecto>/extensions-config.json` (proyecto)**  
+   Define rutas y extensiones habilitadas.
+
+3. **`<tu-proyecto>/.env` (proyecto)**  
+   Define `JOOMLA_ROOT`.
+
+Ejemplo mínimo de `.env` del sistema:
 
 ```env
-# Instalación de Joomla
-JOOMLA_ROOT=/ruta/a/joomla
-PROJECT_NAME=miproyecto
-
-# Modo de Sincronización
-SYNC_MODE=watch-sync              # watch-sync, copy, o symlinks
-
-# Configuración de Componentes
-COMPONENTS_DIR=components/micomp
-COMPONENTS_ENABLED=true
-
-# Configuración de Módulos
-MODULES_DIR=modules/mimodulo
-MODULES_ENABLED=true
-
-# Configuración de Plugins
-PLUGINS_DIR=plugins/miplugin
-PLUGINS_GROUP=system              # Grupo: content, system, etc.
-PLUGINS_ENABLED=true
-
-# Configuración de Plantillas
-TEMPLATES_DIR=templates/miplantilla
-TEMPLATES_ENVIRONMENT=site        # site o admin
-TEMPLATES_ENABLED=true
-
-# Configuración de Librerías
-LIBRARIES_DIR=libraries/milibreria
-LIBRARIES_ENABLED=true
-
-# Configuración de Paquetes
-PACKAGES_DIR=packages/mipaquete
-PACKAGES_ENABLED=true
-
-# Logging
-LOG_LEVEL=info                    # debug, info, warn, error
+PROJECT_PATH=/ruta/a/tu/proyecto
+SYNC_MODE=watch-sync
+LOG_LEVEL=info
 ```
+
+Ejemplo mínimo de `.env` del proyecto:
+
+```env
+JOOMLA_ROOT=/ruta/a/joomla
+```
+
+Ejemplo de `extensions-config.json`:
+
+```json
+{
+  "extensionsRoot": ".",
+  "paths": {
+    "componentsDir": "components/com_miapp",
+    "modulesSiteDir": "modules/site",
+    "modulesAdminDir": "modules/admin",
+    "pluginsDir": "plugins"
+  },
+  "enabled": {
+    "components": ["com_miapp"],
+    "modules": { "site": ["mod_mi_modulo"], "admin": [] },
+    "plugins": { "system": ["mi_plugin"] }
+  }
+}
+```
+
+> **Compatibilidad:** también se soporta el modo legacy con variables de
+> extensiones en `.env`, pero la configuración recomendada es
+> `extensions-config.json` + `.env` solo para `JOOMLA_ROOT`.
 
 ### Mejores Prácticas de Configuración
 
-1. **Mantén un `.env` por proyecto** - Usa diferentes directorios para cada proyecto
-2. **Usa rutas absolutas** - Las rutas relativas pueden causar confusión
-3. **Habilita solo extensiones necesarias** - Reduce sobrecarga de sincronización
-4. **Prueba primero en desarrollo** - Siempre prueba en un entorno local
-5. **Respalda Joomla antes de sincronizar** - Protege tu instalación
+1. **Usa `extensions-config.json` como fuente principal** - Define ahí rutas y extensiones.
+2. **Mantén `.env` del proyecto mínimo** - Solo `JOOMLA_ROOT`.
+3. **Cambia de proyecto con `switch-project.sh`** - Evita editar `PROJECT_PATH` manualmente.
+4. **Habilita solo extensiones necesarias** - Reduce sobrecarga de sincronización.
+5. **Prueba primero en desarrollo** - Siempre prueba en un entorno local.
+6. **Respalda Joomla antes de sincronizar** - Protege tu instalación.
 
 ---
 
@@ -229,48 +246,51 @@ LOG_LEVEL=info                    # debug, info, warn, error
 
 ### Ejemplo 1: Desarrollo de Componentes
 
-```env
-JOOMLA_ROOT=/home/dev/joomla
-PROJECT_NAME=com_miapp
-SYNC_MODE=watch-sync
-LOG_LEVEL=info
-
-COMPONENTS_DIR=components/com_miapp
-COMPONENTS_ENABLED=true
-
-MODULES_ENABLED=false
-PLUGINS_ENABLED=false
-TEMPLATES_ENABLED=false
+```json
+{
+  "extensionsRoot": ".",
+  "paths": {
+    "componentsDir": "components/com_miapp"
+  },
+  "enabled": {
+    "components": ["com_miapp"],
+    "modules": { "site": [], "admin": [] },
+    "plugins": {},
+    "templates": { "site": [], "admin": [] }
+  }
+}
 ```
 
 ### Ejemplo 2: Plugin de Sistema con Múltiples Archivos
 
-```env
-JOOMLA_ROOT=/home/dev/joomla
-PROJECT_NAME=plg_system_mantenimiento
-SYNC_MODE=watch-sync
-
-PLUGINS_DIR=plugins/system_mantenimiento
-PLUGINS_GROUP=system
-PLUGINS_ENABLED=true
-
-COMPONENTS_ENABLED=false
-MODULES_ENABLED=false
+```json
+{
+  "extensionsRoot": ".",
+  "paths": {
+    "pluginsDir": "plugins"
+  },
+  "enabled": {
+    "components": false,
+    "modules": { "site": [], "admin": [] },
+    "plugins": { "system": ["mantenimiento"] }
+  }
+}
 ```
 
 ### Ejemplo 3: Paquete Plantilla y Módulo
 
-```env
-JOOMLA_ROOT=/home/dev/joomla
-PROJECT_NAME=template_miseno
-SYNC_MODE=watch-sync
-
-TEMPLATES_DIR=templates/miseno
-TEMPLATES_ENVIRONMENT=site
-TEMPLATES_ENABLED=true
-
-MODULES_DIR=modules/template_helpers
-MODULES_ENABLED=true
+```json
+{
+  "extensionsRoot": ".",
+  "paths": {
+    "templatesSiteDir": "templates/site",
+    "modulesSiteDir": "modules/site"
+  },
+  "enabled": {
+    "templates": { "site": ["miseno"], "admin": [] },
+    "modules": { "site": ["mod_template_helpers"], "admin": [] }
+  }
+}
 ```
 
 ---
@@ -342,14 +362,14 @@ MODULES_ENABLED=true
 
 ### Múltiples Proyectos
 
-Puedes gestionar múltiples proyectos usando diferentes archivos `.env`:
+Puedes gestionar múltiples proyectos cambiando `PROJECT_PATH` en
+`joomla-sync-tools/.env` (recomendado con `./scripts/switch-project.sh`):
 
 ```bash
-# Proyecto 1
-PROJECT_NAME=proyecto1 npm run sync
+# Cambiar proyecto activo
+./scripts/switch-project.sh
 
-# Proyecto 2 (ubicación .env diferente)
-cd /ruta/a/proyecto2
+# Ejecutar sincronización desde joomla-sync-tools
 npm run sync
 ```
 

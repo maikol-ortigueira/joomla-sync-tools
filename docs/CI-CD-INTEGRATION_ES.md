@@ -55,7 +55,7 @@ Cuando se hace push de un tag:
 
 ### Estructura del Release
 
-Los releases se organizan por tipo de extensión:
+Los releases se organizan por tipo de extensión y contexto (cuando aplica):
 
 ```
 releases/
@@ -63,13 +63,36 @@ releases/
 │   ├── com_mycomponent.v1.0.0.zip
 │   └── com_another.v2.1.0.zip
 ├── modules/
-│   └── mod_mymodule.v1.5.0.zip
+│   ├── site/
+│   │   └── mod_mymodule.v1.5.0.zip
+│   └── admin/
+│       └── mod_mymodule_admin.v1.5.0.zip
 ├── plugins/
-│   ├── plg_system_myplugin.v1.0.0.zip
-│   ├── plg_webservices_api.v2.0.0.zip
-│   └── plg_search_finder.v1.2.0.zip
+│   ├── system/
+│   │   └── plg_system_myplugin.v1.0.0.zip
+│   ├── webservices/
+│   │   └── plg_webservices_api.v2.0.0.zip
+│   └── search/
+│       └── plg_search_finder.v1.2.0.zip
+├── templates/
+│   ├── site/
+│   │   └── tpl_mytheme.v1.0.0.zip
+│   └── admin/
+│       └── tpl_myadmin.v1.0.0.zip
+├── libraries/
+│   └── lib_mylibrary.v1.0.0.zip
 └── packages/
     └── pkg_mypackage.v1.0.0.zip
+```
+
+Si hay `variants` habilitadas, la salida se separa por variante:
+
+```
+releases/
+├── free/
+│   └── ...
+└── pro/
+    └── ...
 ```
 
 ---
@@ -237,16 +260,14 @@ salvo que `UPDATES_CONFIG_FILE` ya esté definido.
 
 ### Configuración del Proyecto
 
-Asegúrate de que tu archivo `.env` incluya:
+Asegúrate de que el `.env` del proyecto incluya al menos:
 
 ```env
-# Directorio de salida del empaquetado
-PACKAGE_OUTPUT_DIR=releases
-
-# Configuración del proyecto
-PROJECT_NAME=My Project
 JOOMLA_ROOT=/path/to/joomla
 ```
+
+`PROJECT_NAME`, rutas de extensiones y secciones habilitadas deben definirse en
+`extensions-config.json`.
 
 ---
 

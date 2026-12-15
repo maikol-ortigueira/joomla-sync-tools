@@ -1,140 +1,69 @@
 # Guía de Configuración de GitHub Actions CI/CD
 
-Guía para configurar GitHub Actions CI/CD de forma automática para tus proyectos de extensiones Joomla.
+Guía para generar la configuración base de CI/CD con el modelo actual:
+`extensions-config.json` + `.env` del proyecto (solo `JOOMLA_ROOT`).
 
-## 🚀 Configuración Rápida
+## 🚀 Configuración rápida
 
-### 1. Ejecutar Setup Interactivo
+### 1) Ejecutar setup interactivo
 
 ```bash
 npm run setup:ci-cd
 ```
 
-El script te hará preguntas sobre:
-- **Nombre del proyecto** (ej: mi_proyecto)
-- **Propietario del repositorio** (tu usuario de GitHub)
-- **Nombre del repositorio** (nombre del proyecto en GitHub)
-- **Componentes** (carpeta,nombre_en_manifest)
-- **Plugins** (grupo:carpeta,nombre_en_manifest|grupo:carpeta,nombre_en_manifest)
-- **Módulos** (site/admin - opcional)
-- **Templates** (site/admin - opcional)
-- **Librerías** (opcional)
-- **Package** (carpeta,nombre_en_manifest)
+El script pregunta por:
+- `projectName`
+- `extensionsRoot`
+- rutas en `paths` (`componentsDir`, `pluginsDir`, `modulesSiteDir`, etc.)
 
-### 2. Personalizar Configuración
+### 2) Archivos generados
 
-El setup genera `.github/workflows/release.yml` con las variables al inicio del archivo.
+El setup crea:
+- `.github/workflows/release.yml`
+- `extensions-config.json`
+- `.env`
 
-Puedes editar manualmente si necesitas hacer cambios:
+### 3) Revisar configuración
 
-```yaml
-env:
-  PROJECT_NAME: "mi_proyecto"
-  OWNER: "tu_usuario"
-  REPO: "mi_proyecto"
-  COMPONENTS: "mi_componente,com_mi_componente"
-  PLUGINS: "system:mi_plugin,plg_system_mi_plugin"
-  PACKAGE: "mi_proyecto,pkg_mi_proyecto"
-```
+1. Edita `.env` y define `JOOMLA_ROOT`.
+2. Ajusta `extensions-config.json` (rutas, `enabled`, `variants` si aplica).
+3. Si usas variantes de update server, define `UPDATE_VARIANTS` en el workflow (por ejemplo: `free,pro`).
 
-### 3. Hacer Push y Crear Tag
+### 4) Hacer push y crear tag
 
 ```bash
-git add .github/
-git commit -m "ci: Configurar GitHub Actions CI/CD"
+git add .github/workflows/release.yml extensions-config.json .env
+git commit -m "ci: configurar pipeline de release"
 git push
 
-# Crear tag para disparar el workflow
 git tag v1.0.0
 git push origin v1.0.0
 ```
 
-## 📋 Formato de Configuración
+## 🧩 Variables del workflow
 
-### Componentes
-```
-componente_carpeta,com_componente_manifest
-```
+El workflow actual se basa en:
 
-**Ejemplo:**
-```
-mi_componente,com_mi_componente
-```
-
-### Plugins
-Formato: `grupo:carpeta,prefijo_en_manifest|grupo:carpeta,prefijo_en_manifest`
-
-**Ejemplo:**
-```
-system:mi_plugin,plg_system_mi_plugin|webservices:mi_api,plg_webservices_mi_api
+```yaml
+env:
+  EXTENSIONS_CONFIG_FILE: "extensions-config.json"
+  PROJECT_ENV_FILE: ".env"
+  UPDATE_VARIANTS: ""
 ```
 
-Grupos disponibles: `system`, `webservices`, `authentication`, `user`, etc.
+No necesitas declarar `COMPONENTS`, `PLUGINS`, etc. en el workflow: se leen desde
+`extensions-config.json`.
 
-### Módulos/Templates/Librerías
-```
-nombre_carpeta
-```
+## 🔄 Qué hace el workflow
 
-Dejar vacío si no tiene.
+1. Prepara runtime de `joomla-sync-tools`
+2. Valida `extensions-config.json`
+3. Crea `.env` temporal para CI
+4. Ejecuta `scripts/package.js`
+5. Crea la release en GitHub
+6. Registra el release en update server (single o variantes)
 
-### Package
-```
-carpeta_package,pkg_nombre_manifest
-```
+## 📚 Más información
 
-Dejar vacío si no empaqueta todo junto.
-
-## 🔄 Qué Hace el Workflow
-
-1. **Descarga joomla-sync-tools** desde GitHub
-2. **Crea configuración .env** con las rutas de extensiones
-3. **Ejecuta empaquetado** (genera ZIPs de todas las extensiones)
-4. **Copia ZIPs** de releases/ a la carpeta del package (si existe)
-5. **Crea release** en GitHub con todos los ZIPs adjuntos
-6. **Genera notas** automáticas con versiones y tamaños
-
-## 📦 Output
-
-Cuando se dispara el workflow (push de tag), GitHub genera:
-
-```
-GitHub Release v1.0.0
-├── 📄 Notas (con versiones y extensiones)
-├── 📦 com_mi_componente.v1.0.0.zip
-├── 🔌 plg_system_mi_plugin.v1.0.0.zip
-└── 📋 pkg_mi_proyecto.v1.0.0.zip
-```
-
-Todos los ZIPs se adjuntan automáticamente a la release.
-
-## 🔧 Resolución de Problemas
-
-### "Archivo generado no encontrado en releases/"
-- Verificar que las extensiones existen en las carpetas configuradas
-- Revisar nombres en COMPONENTS, PLUGINS, etc.
-
-### "Package ZIP vacío"
-- El script copia automáticamente los ZIPs generados
-- Verificar que PACKAGE está configurado si lo necesita
-
-### Ver logs del workflow
-1. Ir a GitHub → Actions
-2. Seleccionar el workflow "Create Release"
-3. Ver el log completo de la ejecución
-
-## 🎯 Avanzado: Modificar Template
-
-El template base está en `joomla-sync-tools/templates/release.yml.template`
-
-Puedes:
-- Modificar pasos del workflow
-- Cambiar versión de Node.js
-- Añadir pasos adicionales
-
-Cambios en el template afectarán futuras ejecuciones de `npm run setup:ci-cd`
-
-## 📚 Más Información
-
+- [CI-CD-INTEGRATION_ES.md](./CI-CD-INTEGRATION_ES.md)
 - [Documentación de GitHub Actions](https://docs.github.com/es/actions)
-- [API de Releases de GitHub](https://docs.github.com/es/rest/releases)

@@ -254,7 +254,7 @@ UPDATE_INFO_URL_TITLE=Release notes
 PROJECT_WORKSPACE=/path/to/joomla_extensions
 UPDATES_EXTENSION_TYPE=package
 UPDATE_VARIANT=free
-UPDATES_CONFIG_FILE=packages/ortentrenamientos/release-config.json
+UPDATES_CONFIG_FILE=packages/mi_package/release-config.json
 UPDATE_CHANGELOG_FILE=
 ```
 
@@ -264,13 +264,13 @@ UPDATE_CHANGELOG_FILE=
 
 By default, `UPDATE_STABILITY` is detected from the Git tag:
 
-| Tag pattern | Stability sent to Joomla |
-|-------------|--------------------------|
-| `v1.2.3` | `stable` |
-| `v1.2.3-rc.1` | `rc` |
-| `v1.2.3-beta.1` | `beta` |
-| `v1.2.3-alpha.1` | `alpha` |
-| `v1.2.3-dev.1` or `dev-feature-xyz` | `dev` |
+| Tag pattern                         | Stability sent to Joomla |
+| ----------------------------------- | ------------------------ |
+| `v1.2.3`                            | `stable`                 |
+| `v1.2.3-rc.1`                       | `rc`                     |
+| `v1.2.3-beta.1`                     | `beta`                   |
+| `v1.2.3-alpha.1`                    | `alpha`                  |
+| `v1.2.3-dev.1` or `dev-feature-xyz` | `dev`                    |
 
 Set `UPDATE_STABILITY` only to override automatic detection. Its value must be `stable`, `rc`, `beta`, `alpha`, or `dev`.
 

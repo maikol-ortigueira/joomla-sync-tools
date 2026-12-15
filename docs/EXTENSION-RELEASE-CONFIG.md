@@ -8,7 +8,7 @@ extension manifest.
 Examples:
 
 ```text
-packages/ortentrenamientos/release-config.json
+packages/mi_package/release-config.json
 components/example/release-config.json
 plugins/system/example/release-config.json
 ```
@@ -73,7 +73,7 @@ By default, the registrar discovers one `release-config.json` in
 For multi-extension repositories, set:
 
 ```text
-UPDATES_CONFIG_FILE=packages/ortentrenamientos/release-config.json
+UPDATES_CONFIG_FILE=packages/mi_package/release-config.json
 ```
 
 Relative paths are resolved from `PROJECT_WORKSPACE`.

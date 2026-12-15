@@ -86,14 +86,14 @@ test('rejects invalid, duplicate, ambiguous, and missing versions', () => {
 test('resolves an extension-local package changelog and supports overrides', () => {
   const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'workspace-'));
   try {
-    const packageDir = path.join(workspace, 'packages', 'ortentrenamientos');
+    const packageDir = path.join(workspace, 'packages', 'samplepackage');
     fs.mkdirSync(packageDir, { recursive: true });
     const filePath = path.join(packageDir, 'changelog.md');
     fs.writeFileSync(filePath, '## 1.0.0\n### Fix\n- Fixed.\n');
 
     assert.equal(resolveChangelogPath({
       workspace,
-      extensionSlug: 'ortentrenamientos',
+      extensionSlug: 'samplepackage',
       extensionType: 'package'
     }), filePath);
     assert.equal(resolveChangelogPath({
@@ -105,12 +105,12 @@ test('resolves an extension-local package changelog and supports overrides', () 
       override: 'missing.md'
     }), /does not exist/);
 
-    const componentDir = path.join(workspace, 'components', 'ortentrenamientos');
+    const componentDir = path.join(workspace, 'components', 'samplepackage');
     fs.mkdirSync(componentDir, { recursive: true });
     fs.writeFileSync(path.join(componentDir, 'changelog.md'), '## 1.0.0\n### Fix\n- Fixed.\n');
     assert.throws(() => resolveChangelogPath({
       workspace,
-      extensionSlug: 'ortentrenamientos',
+      extensionSlug: 'samplepackage',
       extensionType: 'extension'
     }), /Multiple changelog files/);
   } finally {
@@ -125,7 +125,7 @@ test('resolves a changelog from the configured extensionsRoot', () => {
       workspace,
       'joomla_extensions',
       'packages',
-      'ortentrenamientos'
+      'samplepackage'
     );
     fs.mkdirSync(packageDir, { recursive: true });
     fs.writeFileSync(
@@ -136,7 +136,7 @@ test('resolves a changelog from the configured extensionsRoot', () => {
           packagesDir: 'packages'
         },
         enabled: {
-          packages: ['ortentrenamientos']
+          packages: ['samplepackage']
         }
       }, null, 2)
     );
@@ -145,7 +145,7 @@ test('resolves a changelog from the configured extensionsRoot', () => {
 
     assert.equal(resolveChangelogPath({
       workspace,
-      extensionSlug: 'ortentrenamientos',
+      extensionSlug: 'samplepackage',
       extensionType: 'package'
     }), filePath);
   } finally {

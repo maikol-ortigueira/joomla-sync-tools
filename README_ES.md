@@ -72,13 +72,21 @@ elementos habilitados y opciones de empaquetado/sync).
 
 ### 3. Ejecutar sincronización
 
-Desde la carpeta de tu proyecto:
+Desde la carpeta de `joomla-sync-tools`:
 
 ```bash
 npm run sync
 ```
 
+`sync.js` carga la configuración del sistema desde `joomla-sync-tools/.env`
+(incluyendo `PROJECT_PATH`). Si necesitas cambiar de proyecto, usa
+`./scripts/switch-project.sh` y vuelve a ejecutar `npm run sync`.
+
 El sistema vigilará cambios y los sincronizará en tiempo real.
+
+> **Nota:** actualmente `sync`/`watch-sync` no aplica `variants` (`free`/`pro`).
+> La sincronización en tiempo real funciona sobre la configuración base del
+> proyecto (sin staging por variante). Las variantes se aplican en empaquetado.
 
 ---
 
@@ -136,16 +144,19 @@ de empaquetado/sincronización. `.env` se usa solo para `JOOMLA_ROOT`.
 ### Comandos Disponibles
 
 **Iniciar sincronización:**
+
 ```bash
 npm run sync
 ```
 
 **Empaquetar extensión (crea ZIP):**
+
 ```bash
 npm run package
 ```
 
 **Cambiar entre proyectos:**
+
 ```bash
 ./scripts/switch-project.sh
 ```
@@ -163,7 +174,7 @@ Documentación detallada de cada característica:
 - **[Guía de Changelog de Joomla](docs/CHANGELOG-GUIDE.md)** - Changelogs Markdown por extensión y feeds XML
 - **[Configuración de extensiones](docs/EXTENSIONS-CONFIG.md)** - Rutas de extensiones y valores por defecto de sync/empaquetado
 - **[Configuración de release por extensión](docs/EXTENSION-RELEASE-CONFIG.md)** - Metadatos de release no sensibles por extensión
-- **[Ejemplos de Configuración](docs/CONFIGURATION_EXAMPLES.md)** - Ejemplos de configuración del mundo real
+- **[Ejemplos de Configuración](examples/CONFIGURATION_EXAMPLES.md)** - Ejemplos de configuración del mundo real
 - **[Integración con VS Code](docs/VS_CODE_INTEGRATION.md)** - Consejos para usar con VS Code
 
 ---
@@ -171,6 +182,7 @@ Documentación detallada de cada característica:
 ## 🔄 Modos de Sincronización
 
 ### Modo Watch-Sync (Recomendado)
+
 Vigila tus carpetas de desarrollo y sincroniza automáticamente los cambios a Joomla:
 
 ```bash
@@ -179,6 +191,7 @@ npm run sync
 ```
 
 ### Modo Copy
+
 Realiza una copia única de tus archivos:
 
 ```bash
@@ -187,6 +200,7 @@ npm run sync
 ```
 
 ### Modo Symlinks
+
 Crea enlaces simbólicos en lugar de copiar archivos:
 
 ```bash
@@ -205,6 +219,7 @@ npm run package
 ```
 
 **Características:**
+
 - Extracción automática de versiones del manifest
 - Salida organizada por tipo de extensión (components/, plugins/system/, etc.)
 - Actualización automática de fecha en el manifest
@@ -241,6 +256,7 @@ Para problemas, preguntas o solicitudes de características, abre un issue en Gi
 Joomla Sync Tools incluye configuración automática para **GitHub Actions CI/CD**.
 
 Cuando hagas push de un tag, GitHub Actions:
+
 1. Empaqueta automáticamente todas tus extensiones
 2. Crea una release en GitHub
 3. Adjunta todos los ZIPs generados
@@ -255,19 +271,18 @@ El script te hará preguntas interactivas y generará `.github/workflows/release
 
 ### Variables Centralizadas
 
-El workflow tiene todas las variables al inicio:
+El workflow centraliza solo variables de runtime en `env`:
 
 ```yaml
 env:
-  PROJECT_NAME: "mi_proyecto"
-  OWNER: "tu_usuario"
-  REPO: "mi_proyecto"
-  COMPONENTS: "componente,com_componente"
-  PLUGINS: "system:plugin,plg_system_plugin"
-  PACKAGE: "mi_proyecto,pkg_mi_proyecto"
+  EXTENSIONS_CONFIG_FILE: "extensions-config.json"
+  PROJECT_ENV_FILE: ".env"
+  UPDATE_VARIANTS: "" # opcional: "free,pro"
 ```
 
-Cuando añadas nuevas extensiones, solo necesitas editar estas variables.
+La definición de extensiones (componentes, plugins, paquetes, etc.) ya no vive
+en variables del workflow: se obtiene desde `extensions-config.json`.
+Cuando añadas nuevas extensiones, actualiza `extensions-config.json`.
 
 ### Estabilidad de releases de actualización
 
@@ -290,4 +305,3 @@ Usa `UPDATE_STABILITY` solo cuando se necesite sobrescribir manualmente la detec
 - 📖 [EJEMPLO-SETUP.md](docs/EJEMPLO-SETUP.md) - Ejemplo práctico
 
 ---
-

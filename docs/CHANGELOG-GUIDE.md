@@ -5,9 +5,9 @@ Keep one `changelog.md` next to the manifest of each published extension:
 ```text
 PROJECT_WORKSPACE/
 └── packages/
-    └── ortentrenamientos/
+    └── mi_package/
         ├── changelog.md
-        └── pkg_ortentrenamientos.xml
+        └── pkg_mi_package.xml
 ```
 
 The same rule applies to components, modules, plugins, templates, libraries, and
@@ -37,15 +37,15 @@ folder. See [EXTENSION-RELEASE-CONFIG.md](EXTENSION-RELEASE-CONFIG.md).
 
 Joomla recognizes these categories:
 
-| Markdown heading | Meaning |
-|---|---|
-| `Security` | Security fixes |
-| `Fix` | Bug fixes |
-| `Language` | Language or translation changes |
-| `Addition` | New features |
-| `Change` | Changes or improvements |
-| `Remove` | Removed features |
-| `Note` | Notes and compatibility warnings |
+| Markdown heading | Meaning                          |
+| ---------------- | -------------------------------- |
+| `Security`       | Security fixes                   |
+| `Fix`            | Bug fixes                        |
+| `Language`       | Language or translation changes  |
+| `Addition`       | New features                     |
+| `Change`         | Changes or improvements          |
+| `Remove`         | Removed features                 |
+| `Note`           | Notes and compatibility warnings |
 
 Use unordered Markdown lists for entries. Indented continuation lines are joined
 to the preceding entry.
@@ -96,7 +96,7 @@ For an unusual layout, set an absolute path or a path relative to
 `PROJECT_WORKSPACE`:
 
 ```text
-UPDATE_CHANGELOG_FILE=packages/ortentrenamientos/changelog.md
+UPDATE_CHANGELOG_FILE=packages/mi_package/changelog.md
 ```
 
 If no changelog file exists, existing projects continue to register releases

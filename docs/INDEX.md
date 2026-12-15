@@ -61,12 +61,6 @@ Additional resources:
   - Useful shortcuts and workflows
   - Debugging tips
 
-- **[CONFIGURATION_EXAMPLES.md](CONFIGURATION_EXAMPLES.md)** - Real-world configuration examples
-  - Example setups for different extension types
-  - Multi-project configurations
-  - Best practices
-  - Tips and tricks
-
 ---
 
 ## 🎯 Quick Navigation
@@ -74,25 +68,27 @@ Additional resources:
 ### I want to...
 
 **Get started quickly**
+
 - Read [README.md](../README.md) or [README_ES.md](../README_ES.md)
 
 **Synchronize my extension**
+
 - Read [SYNC.md](SYNC.md) or [SYNC_ES.md](SYNC_ES.md)
 - Focus on the [Sync Modes section](SYNC.md#-sync-modes)
 - Check [Configuration](SYNC.md#-configuration) for setup
 
 **Package my extension**
+
 - Read [PACKAGING.md](PACKAGING.md) or [PACKAGING_ES.md](PACKAGING_ES.md)
 - Focus on the [Quick Start section](PACKAGING.md#-quick-start)
 - Check your extension [Extension Types](PACKAGING.md#-extension-types)
 
 **Set up VS Code**
+
 - Read [VS_CODE_INTEGRATION.md](VS_CODE_INTEGRATION.md)
 
-**See examples**
-- Read [CONFIGURATION_EXAMPLES.md](CONFIGURATION_EXAMPLES.md)
-
 **Troubleshoot issues**
+
 - Check the [Troubleshooting](SYNC.md#-troubleshooting) section in SYNC.md
 - Check the [Troubleshooting](PACKAGING.md#-troubleshooting) section in PACKAGING.md
 

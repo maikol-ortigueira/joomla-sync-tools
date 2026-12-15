@@ -2,6 +2,11 @@
 
 Este archivo contiene ejemplos de cómo configurar el sistema para diferentes tipos de proyectos Joomla.
 
+> ⚠️ Nota: este documento contiene ejemplos en formato `.env` legacy (compatibilidad).
+> Para proyectos nuevos, usa `extensions-config.json` como fuente principal y deja `.env`
+> del proyecto solo con `JOOMLA_ROOT`. Ver [docs/EXTENSIONS-CONFIG.md](../docs/EXTENSIONS-CONFIG.md)
+> y [docs/SYNC_ES.md](../docs/SYNC_ES.md).
+
 ## Ejemplo 1: Componente simple
 
 **Proyecto:** `my-component`  

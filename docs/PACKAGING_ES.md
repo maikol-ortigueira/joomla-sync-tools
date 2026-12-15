@@ -150,7 +150,10 @@ releases/
 │   └── content/
 │       └── plg_content_miplugin.v2.0.0.zip
 ├── modules/
-│   └── mod_mimodulo.v1.0.0.zip
+│   ├── site/
+│   │   └── mod_mimodulo.v1.0.0.zip
+│   └── admin/
+│       └── mod_mimodulo_admin.v1.0.0.zip
 └── packages/
     └── pkg_mipaquete.v1.0.0.zip
 ```
@@ -200,10 +203,15 @@ plugins/<grupo>_<nombre>/
 
 **Estructura de directorio:**
 ```
-modules/mod_mimodulo/
-├── admin/
+modules/
 ├── site/
-└── language/
+│   └── mod_mimodulo/
+│       ├── mod_mimodulo.xml
+│       └── language/
+└── admin/
+    └── mod_mimodulo_admin/
+        ├── mod_mimodulo_admin.xml
+        └── language/
 ```
 
 ### Plantillas
@@ -214,11 +222,19 @@ modules/mod_mimodulo/
 
 **Estructura de directorio:**
 ```
-templates/miseno/
-├── html/
-├── css/
-├── images/
-└── template.xml
+templates/
+├── site/
+│   └── miseno/
+│       ├── html/
+│       ├── css/
+│       ├── images/
+│       └── template.xml
+└── admin/
+    └── miseno_admin/
+        ├── html/
+        ├── css/
+        ├── images/
+        └── templateDetails.xml
 ```
 
 ### Paquetes
@@ -245,7 +261,7 @@ packages/pkg_completo/
 
 ### Extracción de Versiones
 
-Las versiones se extraen automáticamente de los archivos manifest. El sistema busca:
+Las versiones se extraen automáticamente de los manifests de cada extensión.
 
 **Archivo manifest XML:** `<version>2.6.1</version>`
 
@@ -267,6 +283,24 @@ Nombre del componente: com_miapp
 Resultado: com_miapp.v2.6.1.zip
 ```
 
+### Uso de Wildcards (`{version}` y `{date}`)
+
+Para autocompletar valores en el manifest durante el empaquetado:
+
+- `<version>{version}</version>` o `<version></version>`
+- `<creationDate>{date}</creationDate>` o `<creationDate></creationDate>`
+
+Comportamiento:
+
+1. Si `<version>` ya tiene un valor fijo (ej: `2.6.1`), se usa ese valor.
+2. Si hay `{version}` o está vacío, el sistema intenta resolver la versión en este orden:
+   - `extensions-config.json` (`version`)
+   - `.env` del proyecto (`VERSION`)
+   - `git tag` actual
+   - variable de entorno `VERSION`
+3. Si no puede resolver la versión cuando se requiere `{version}`, el empaquetado falla.
+4. `{date}` se reemplaza por la fecha actual (YYYY-MM-DD) cuando está presente o vacío.
+
 ### Formato de Versión
 
 Las versiones siguen el formato de versionado semántico:
@@ -287,11 +321,15 @@ Ejemplos:
 
 ### Actualizaciones Automáticas
 
-Al empaquetar un paquete/conjunto, el sistema actualiza automáticamente:
+Al empaquetar un package (`pkg_*`), el sistema sincroniza automáticamente el bloque
+`<files>` del manifest del package:
 
-1. **Nombres de archivos** - Usa nombres de ZIP normalizados
-2. **Atributos de versión** - Actualiza atributos `version=""`
-3. **Fecha de creación** - Actualiza `<creationDate>` a hoy
+1. **Reconstruye entradas `<file>`** con lo generado en `releases/`
+2. **Normaliza nombres** a formato base sin versión (`.zip`)
+3. **Mantiene metadatos de tipo/contexto** (`type`, `group`, `client`)
+
+> Nota: en el flujo actual no se actualizan automáticamente atributos `version=""`
+> ni `<creationDate>` del manifest del package.
 
 ### Ejemplo de Actualización de Manifest
 
@@ -299,10 +337,9 @@ Al empaquetar un paquete/conjunto, el sistema actualiza automáticamente:
 ```xml
 <extension type="package" method="upgrade">
     <name>PKG_MIAPP</name>
-    <creationDate>2026-06-06</creationDate>
     <files>
-        <file id="com_miapp" type="component">old_component.zip</file>
-        <file id="miplugin" type="plugin" group="system">old_plugin.zip</file>
+        <file id="com_miapp" type="component">cualquier.zip</file>
+        <file id="miplugin" type="plugin" group="system">otro.zip</file>
     </files>
 </extension>
 ```
@@ -311,24 +348,13 @@ Al empaquetar un paquete/conjunto, el sistema actualiza automáticamente:
 ```xml
 <extension type="package" method="upgrade">
     <name>PKG_MIAPP</name>
-    <creationDate>2026-12-09</creationDate>
     <files>
-        <file id="com_miapp" type="component" version="2.6.1">com_miapp.v2.6.1.zip</file>
-        <file id="miplugin" type="plugin" group="system" version="1.0.0">plg_system_miplugin.v1.0.0.zip</file>
+        <file type="component" id="com_miapp">com_miapp.zip</file>
+        <file type="module" id="mod_mimodulo" client="site">mod_mimodulo.zip</file>
+        <file type="plugin" id="plg_system_miplugin" group="system">plg_system_miplugin.zip</file>
     </files>
 </extension>
 ```
-
-### Lógica de Matching
-
-El sistema usa matching inteligente para asociar ZIPs con entradas del manifest:
-
-1. ✅ Coincidencia exacta de ID (máxima prioridad)
-2. ✅ Validación de prefijo (com_, plg_[grupo]_, mod_, etc.)
-3. ✅ Validación de grupo (para plugins)
-4. ✅ Coincidencia semántica (partes del componente coincidiendo)
-
-Esto garantiza el matching correcto incluso con esquemas de nombres complejos.
 
 ---
 
@@ -347,19 +373,28 @@ tu-proyecto/
 │       ├── media/
 │       └── com_miext.xml
 ├── plugins/
-│   ├── system_miplugin/
-│   │   ├── system/
-│   │   │   └── miplugin/
-│   │   └── miplugin.xml
-│   └── content_filter/
-│       ├── content/
-│       │   └── filter/
-│       └── filter.xml
+│   ├── system/
+│   │   └── miplugin/
+│   │       ├── miplugin.xml
+│   │       └── language/
+│   └── content/
+│       └── mifiltro/
+│           ├── mifiltro.xml
+│           └── language/
 ├── modules/
-│   └── mod_helper/
-│       ├── admin/
-│       ├── site/
-│       └── mod_helper.xml
+│   ├── site/
+│   │   └── mod_helper/
+│   │       └── mod_helper.xml
+│   └── admin/
+│       └── mod_helper_admin/
+│           └── mod_helper_admin.xml
+├── templates/
+│   ├── site/
+│   │   └── mitemplate/
+│   │       └── templateDetails.xml
+│   └── admin/
+│       └── miadmin/
+│           └── templateDetails.xml
 ├── packages/
 │   └── pkg_completo/
 │       └── pkg_completo.xml
@@ -367,25 +402,54 @@ tu-proyecto/
     ├── components/
     ├── plugins/
     ├── modules/
+    ├── templates/
     └── packages/
 ```
 
 ### Configuración
 
-El empaquetado se configura en `.env`:
+Configuración recomendada: `extensions-config.json` (el `.env` del proyecto se
+usa para `JOOMLA_ROOT`).
+
+```json
+{
+  "extensionsRoot": ".",
+  "paths": {
+    "componentsDir": "components/com_miapp",
+    "pluginsDir": "plugins",
+    "modulesSiteDir": "modules/site",
+    "modulesAdminDir": "modules/admin",
+    "templatesSiteDir": "templates/site",
+    "templatesAdminDir": "templates/admin",
+    "packagesDir": "packages/pkg_completo"
+  },
+  "packaging": {
+    "outputDir": "releases",
+    "useVersion": true
+  }
+}
+```
+
+`.env` del proyecto (mínimo):
+
+```env
+JOOMLA_ROOT=/ruta/a/joomla
+```
+
+Compatibilidad legacy (`.env` con rutas):
 
 ```env
 # Rutas del proyecto para empaquetado
 COMPONENTS_DIR=components/com_miapp
-PLUGINS_DIR=plugins/system_miplugin
-MODULES_DIR=modules/mod_helper
+PLUGINS_DIR=plugins
+MODULES_SITE_DIR=modules/site
+MODULES_ADMIN_DIR=modules/admin
+TEMPLATES_SITE_DIR=templates/site
+TEMPLATES_ADMIN_DIR=templates/admin
 PACKAGES_DIR=packages/pkg_completo
 
-# Manifest del paquete (para actualizaciones de paquete)
-PACKAGE_MANIFEST=packages/pkg_completo/pkg_completo.xml
-
 # Directorio de salida para releases
-RELEASES_DIR=releases
+PACKAGE_OUTPUT_DIR=releases
 ```
 
 ---
@@ -394,13 +458,24 @@ RELEASES_DIR=releases
 
 ### Ejemplo 1: Componente Único
 
-```bash
-# .env configurado para un único componente
-COMPONENTS_DIR=components/com_miapp
-COMPONENTS_ENABLED=true
-MODULES_ENABLED=false
-PLUGINS_ENABLED=false
+`extensions-config.json`:
 
+```json
+{
+  "paths": {
+    "componentsDir": "components/com_miapp"
+  },
+  "enabled": {
+    "components": ["com_miapp"],
+    "modules": { "site": [], "admin": [] },
+    "plugins": false,
+    "templates": { "site": [], "admin": [] },
+    "packages": []
+  }
+}
+```
+
+```bash
 # Ejecutar empaquetado
 npm run package
 
@@ -410,15 +485,22 @@ npm run package
 
 ### Ejemplo 2: Paquete Componente + Plugins
 
+`extensions-config.json`:
+
+```json
+{
+  "paths": {
+    "componentsDir": "components/com_miapp",
+    "pluginsDir": "plugins"
+  },
+  "enabled": {
+    "components": ["com_miapp"],
+    "plugins": { "system": ["helper"] }
+  }
+}
+```
+
 ```bash
-# .env configurado para múltiples extensiones
-COMPONENTS_DIR=components/com_miapp
-COMPONENTS_ENABLED=true
-
-PLUGINS_DIR=plugins/system_helper
-PLUGINS_GROUP=system
-PLUGINS_ENABLED=true
-
 # Ejecutar empaquetado
 npm run package
 
@@ -429,27 +511,31 @@ npm run package
 
 ### Ejemplo 3: Paquete Completo con Auto-Actualización
 
+`extensions-config.json`:
+
+```json
+{
+  "paths": {
+    "componentsDir": "components/com_miapp",
+    "pluginsDir": "plugins",
+    "packagesDir": "packages"
+  },
+  "enabled": {
+    "components": ["com_miapp"],
+    "plugins": { "system": ["helper"] },
+    "packages": ["pkg_completo"]
+  }
+}
+```
+
 ```bash
-# .env configurado para paquete
-PACKAGES_DIR=packages/pkg_completo
-PACKAGES_ENABLED=true
-
-COMPONENTS_DIR=components/com_miapp
-COMPONENTS_ENABLED=true
-
-PLUGINS_DIR=plugins/system_helper
-PLUGINS_ENABLED=true
-
-PACKAGE_MANIFEST=packages/pkg_completo/pkg_completo.xml
-
 # Ejecutar empaquetado
 npm run package
 
 # Resultado:
 # - Todas las extensiones empaquetadas
 # - releases/pkg_completo.v1.0.0.zip creado
-# - Manifest actualizado con nuevos nombres de ZIP y versiones
-# - Fecha de creación actualizada a hoy
+# - Manifest del package sincronizado (bloque <files> normalizado)
 ```
 
 ---
@@ -472,7 +558,12 @@ npm run package
    ls -la plugins/system_miplugin/
    ```
 
-3. Habilita logging de depuración:
+3. Verifica que `extensions-config.json` tenga rutas y `enabled` correctos:
+   ```bash
+   grep -n "componentsDir\\|pluginsDir\\|packagesDir\\|enabled" extensions-config.json
+   ```
+
+4. Habilita logging de depuración:
    ```env
    LOG_LEVEL=debug
    ```
@@ -492,27 +583,24 @@ npm run package
    grep "<version>" components/com_miext/com_miext.xml
    ```
 
-3. Verifica que el directorio de extensión coincide con la configuración:
-   ```env
-   COMPONENTS_DIR=components/com_miext  # Debe coincidir con el directorio actual
+3. Verifica que el path de la extensión coincide con `extensions-config.json`:
+   ```bash
+   grep -n "componentsDir" extensions-config.json
    ```
+
+> Compatibilidad legacy: si usas `.env` con rutas antiguas, revisa `COMPONENTS_DIR`.
 
 ### El manifest no se actualiza
 
 **Problema:** El manifest del paquete no se actualiza
 
 **Solución:**
-1. Asegúrate de que PACKAGE_MANIFEST está configurado:
-   ```env
-   PACKAGE_MANIFEST=packages/pkg_completo/pkg_completo.xml
-   ```
-
-2. Verifica que el archivo manifest existe y se puede leer:
+1. Verifica que el archivo `pkg_*.xml` existe dentro del directorio del package:
    ```bash
    ls -la packages/pkg_completo/pkg_completo.xml
    ```
 
-3. Verifica permisos:
+2. Verifica permisos:
    ```bash
    chmod 644 packages/pkg_completo/pkg_completo.xml
    ```
@@ -553,11 +641,11 @@ JOOMLA EXTENSION PACKAGER v1.0.0
 [14:32:12] ✓ Empaquetado completado: 2 éxito, 0 errores
 
 ============================================================
-Actualizando manifest del paquete
+Actualizando manifests de package
 ============================================================
 
-[14:32:12] ℹ   📅 Fecha de creación: 2026-06-06 → 2026-12-09
-[14:32:12] ✓ ✓ Manifest actualizado correctamente
+[14:32:12] ℹ Manifest: packages/pkg_completo/pkg_completo.xml
+[14:32:12] ✓ ✓ Entradas sincronizadas: 2
 ```
 
 ---
@@ -568,14 +656,22 @@ Actualizando manifest del paquete
 
 Empaqueta todas las extensiones de una vez:
 
-```bash
-# Configurar todas las extensiones en .env
-COMPONENTS_ENABLED=true
-MODULES_ENABLED=true
-PLUGINS_ENABLED=true
-TEMPLATES_ENABLED=true
-PACKAGES_ENABLED=true
+`extensions-config.json`:
 
+```json
+{
+  "enabled": {
+    "components": true,
+    "modules": { "site": true, "admin": true },
+    "plugins": true,
+    "templates": { "site": true, "admin": true },
+    "libraries": true,
+    "packages": true
+  }
+}
+```
+
+```bash
 # Ejecutar una vez
 npm run package
 
