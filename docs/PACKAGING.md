@@ -28,6 +28,8 @@ The packaging system creates installable ZIP files for Joomla extensions with th
 - 📂 **Organized output** - Separates ZIPs by extension type (components/, plugins/system/, etc.)
 - ✨ **Date synchronization** - Updates creation date in manifest automatically
 - 🔗 **Multi-extension support** - Handles component, module, plugin, template, library, and package bundles
+- 📌 **Deterministic ZIP selection** - When multiple candidate ZIPs exist, packaging selects the highest semantic version (or latest mtime fallback)
+- 📚 **Multi-package processing** - Processes all configured package directories in one run
 
 ---
 

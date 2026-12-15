@@ -8,7 +8,10 @@ const Logger = require('../lib/logger');
 const ConfigLoader = require('../lib/config-loader');
 const Packager = require('../lib/packager');
 const ManifestUpdater = require('../lib/manifest-updater');
-const { isExtensionSelected } = require('../lib/extensions-config');
+const {
+  collectExtensionDirs,
+  collectPackageDirs
+} = require('../lib/extension-discovery');
 
 class PackageManager {
   constructor() {
@@ -64,16 +67,17 @@ class PackageManager {
         this.logger.warn('No se encontraron extensiones para empaquetar');
       }
 
+      const packageDirs = this.collectPackageDirs();
+      
       // ============================================================
       // FASE 2: Copiar ZIPs de extensiones a la carpeta del package
       // ============================================================
       this.logger.section('FASE 2: Copiando ZIPs al package');
-      await this.copyExtensionZipsToPackage(outputDir);
+      await this.copyExtensionZipsToPackage(outputDir, packageDirs);
 
       // ============================================================
       // FASE 3: Preparar ZIPs para Packages (buscar últimas versiones)
       // ============================================================
-      const packageDirs = this.collectPackageDirs();
       
       if (packageDirs.length > 0) {
         await this.preparePackageZips(packageDirs, outputDir);
@@ -100,7 +104,7 @@ class PackageManager {
       // FASE 5: Actualizar manifest del package automáticamente
       // ============================================================
       this.logger.section('FASE 5: Actualizando manifests');
-      await this.updatePackageManifest(outputDir, extensionResults);
+      await this.updatePackageManifest(outputDir, extensionResults, packageDirs);
 
       // ============================================================
       // Resumen final
@@ -149,70 +153,37 @@ class PackageManager {
    * Esto es necesario para que el package pueda incluir todas las extensiones
    * Busca recursivamente en subcarpetas (ej: plugins/system/, plugins/webservices/)
    */
-  async copyExtensionZipsToPackage(outputDir) {
+  async copyExtensionZipsToPackage(outputDir, packageDirs = []) {
     try {
-      const projectConfig = this.config.projectConfig;
-      
-      // Buscar carpeta del package
-      if (!projectConfig.packages.enabled || !projectConfig.packages.srcDir) {
+      if (packageDirs.length === 0) {
         return;
       }
 
-      const packagesDir = projectConfig.packages.srcDir;
-      if (!fs.existsSync(packagesDir)) {
-        return;
-      }
-
-      const entries = fs.readdirSync(packagesDir);
-      if (entries.length === 0) {
-        return;
-      }
-
-      // Generalmente hay una sola carpeta de package (ej: "mipkg")
-      const packageFolder = entries.find(e => {
-        const fullPath = path.join(packagesDir, e);
-        return fs.statSync(fullPath).isDirectory();
-      });
-
-      if (!packageFolder) {
-        return;
-      }
-
-      const packageDir = path.join(packagesDir, packageFolder);
-      
-      // Leer el manifest del package para saber qué ZIPs se necesitan
       const manifestUpdater = new ManifestUpdater(this.logger);
-      const manifestPath = manifestUpdater.findPackageManifest(packageDir);
-      
-      let requiredZips = [];
-      if (manifestPath) {
-        // Usar XML parser para extraer ZIPs (ignora automáticamente comentarios)
-        const zipNames = await manifestUpdater.extractZipNamesFromManifest(manifestPath);
-        requiredZips = zipNames.map(name => name.replace('.zip', ''));
-      }
-
+      const allExtensionZips = this.findExtensionZipPaths(outputDir);
       let copiedCount = 0;
       
-      // Tipos de extensiones a procesar
-      const extensionTypes = ['components', 'plugins', 'modules', 'templates', 'libraries'];
-      
-      for (const type of extensionTypes) {
-        const typeDir = path.join(outputDir, type);
-        
-        // Buscar ZIPs recursivamente (incluye subcarpetas como plugins/system/, plugins/webservices/)
-        const zips = this.findZipsRecursive(typeDir);
-        
-        zips.forEach(src => {
+      for (const packageDir of packageDirs) {
+        const packageName = path.basename(packageDir);
+        const manifestPath = manifestUpdater.findPackageManifest(packageDir);
+        let requiredZips = [];
+
+        if (manifestPath) {
+          const zipNames = await manifestUpdater.extractZipNamesFromManifest(manifestPath);
+          requiredZips = zipNames.map(name => name.replace('.zip', ''));
+        }
+
+        allExtensionZips.forEach((src) => {
           const filename = path.basename(src);
-          const fileBaseName = filename.replace(/\.v[\d.]+\.zip$/, '');
+          const zipInfo = manifestUpdater.extractVersionFromZipName(src);
+          const fileBaseName = zipInfo.name;
           
-          // Solo copiar si el ZIP está en la lista de requeridos o si no hay manifest
           if (requiredZips.length === 0 || requiredZips.includes(fileBaseName)) {
             const dest = path.join(packageDir, filename);
             
             try {
               fs.copyFileSync(src, dest);
-              this.logger.debug(`  Copiado: ${filename} → ${packageFolder}/`);
+              this.logger.debug(`  Copiado: ${filename} → ${packageName}/`);
               copiedCount++;
             } catch (err) {
               this.logger.warn(`No se pudo copiar ${filename}: ${err.message}`);
@@ -223,7 +194,7 @@ class PackageManager {
 
       if (copiedCount > 0) {
         this.logger.section('ZIPs copiados al package');
-        this.logger.success(`  ✓ ${copiedCount} ZIPs copiados a ${packageFolder}/ (filtrados por manifest)`);
+        this.logger.success(`  ✓ ${copiedCount} ZIPs copiados a ${packageDirs.length} package(s) (filtrados por manifest)`);
       }
 
     } catch (err) {
@@ -252,99 +223,7 @@ class PackageManager {
    * Recopila todos los directorios de extensiones configurados (SIN paquetes)
    */
   collectExtensionDirs() {
-    const dirs = [];
-    const projectConfig = this.config.projectConfig;
-    const projectPath = this.config.projectPath;
-
-    // Componentes - es UN SOLO directorio
-    if (projectConfig.components.enabled
-      && projectConfig.components.srcDir
-      && fs.existsSync(projectConfig.components.srcDir)
-      && isExtensionSelected(projectConfig.components.selection, path.basename(projectConfig.components.srcDir))) {
-      dirs.push(projectConfig.components.srcDir);
-    }
-
-    // Módulos Frontend - múltiples directorio
-    if (projectConfig.modules.site.enabled && projectConfig.modules.site.srcDir && fs.existsSync(projectConfig.modules.site.srcDir)) {
-      const entries = fs.readdirSync(projectConfig.modules.site.srcDir);
-      entries.forEach(entry => {
-        const subPath = path.join(projectConfig.modules.site.srcDir, entry);
-        if (fs.statSync(subPath).isDirectory()
-          && isExtensionSelected(projectConfig.modules.site.selection, entry)) {
-          dirs.push(subPath);
-        }
-      });
-    }
-
-    // Módulos Backend
-    if (projectConfig.modules.admin.enabled && projectConfig.modules.admin.srcDir && fs.existsSync(projectConfig.modules.admin.srcDir)) {
-      const entries = fs.readdirSync(projectConfig.modules.admin.srcDir);
-      entries.forEach(entry => {
-        const subPath = path.join(projectConfig.modules.admin.srcDir, entry);
-        if (fs.statSync(subPath).isDirectory()
-          && isExtensionSelected(projectConfig.modules.admin.selection, entry)) {
-          dirs.push(subPath);
-        }
-      });
-    }
-
-    // Plugins - estructura grupo/plugin
-    if (projectConfig.plugins.enabled && projectConfig.plugins.srcDir && fs.existsSync(projectConfig.plugins.srcDir)) {
-      const groups = fs.readdirSync(projectConfig.plugins.srcDir);
-      groups.forEach(group => {
-        const groupPath = path.join(projectConfig.plugins.srcDir, group);
-        if (!fs.statSync(groupPath).isDirectory()) return;
-        
-        const plugins = fs.readdirSync(groupPath);
-        plugins.forEach(plugin => {
-          const pluginPath = path.join(groupPath, plugin);
-          if (fs.statSync(pluginPath).isDirectory()
-            && isExtensionSelected(projectConfig.plugins.selection, plugin, group)) {
-            dirs.push(pluginPath);
-          }
-        });
-      });
-    }
-
-    // Plantillas Frontend
-    if (projectConfig.templates.site.enabled && projectConfig.templates.site.srcDir && fs.existsSync(projectConfig.templates.site.srcDir)) {
-      const entries = fs.readdirSync(projectConfig.templates.site.srcDir);
-      entries.forEach(entry => {
-        const subPath = path.join(projectConfig.templates.site.srcDir, entry);
-        if (fs.statSync(subPath).isDirectory()
-          && isExtensionSelected(projectConfig.templates.site.selection, entry)) {
-          dirs.push(subPath);
-        }
-      });
-    }
-
-    // Plantillas Backend
-    if (projectConfig.templates.admin.enabled && projectConfig.templates.admin.srcDir && fs.existsSync(projectConfig.templates.admin.srcDir)) {
-      const entries = fs.readdirSync(projectConfig.templates.admin.srcDir);
-      entries.forEach(entry => {
-        const subPath = path.join(projectConfig.templates.admin.srcDir, entry);
-        if (fs.statSync(subPath).isDirectory()
-          && isExtensionSelected(projectConfig.templates.admin.selection, entry)) {
-          dirs.push(subPath);
-        }
-      });
-    }
-
-    // Librerías
-    if (projectConfig.libraries.enabled && projectConfig.libraries.srcDir && fs.existsSync(projectConfig.libraries.srcDir)) {
-      const entries = fs.readdirSync(projectConfig.libraries.srcDir);
-      entries.forEach(entry => {
-        const subPath = path.join(projectConfig.libraries.srcDir, entry);
-        if (fs.statSync(subPath).isDirectory()
-          && isExtensionSelected(projectConfig.libraries.selection, entry)) {
-          dirs.push(subPath);
-        }
-      });
-    }
-
-    // NOTE: Paquetes NO se incluyen aquí - se empaquetan en FASE 3
-
-    return dirs;
+    return collectExtensionDirs(this.config.projectConfig);
   }
 
   /**
@@ -352,22 +231,7 @@ class PackageManager {
    * Se ejecuta después de empaquetar las extensiones
    */
   collectPackageDirs() {
-    const dirs = [];
-    const projectConfig = this.config.projectConfig;
-
-    // Paquetes
-    if (projectConfig.packages.enabled && projectConfig.packages.srcDir && fs.existsSync(projectConfig.packages.srcDir)) {
-      const entries = fs.readdirSync(projectConfig.packages.srcDir);
-      entries.forEach(entry => {
-        const subPath = path.join(projectConfig.packages.srcDir, entry);
-        if (fs.statSync(subPath).isDirectory()
-          && isExtensionSelected(projectConfig.packages.selection, entry)) {
-          dirs.push(subPath);
-        }
-      });
-    }
-
-    return dirs;
+    return collectPackageDirs(this.config.projectConfig);
   }
 
   /**
@@ -460,45 +324,24 @@ class PackageManager {
             continue;
           }
 
-          // Buscar recursivamente en subdirectorios de releases
-          let foundZip = null;
-          const searchForZip = (dir) => {
-            if (!fs.existsSync(dir)) return;
-            
-            const files = fs.readdirSync(dir);
-            for (const file of files) {
-              const fullPath = path.join(dir, file);
-              const stat = fs.statSync(fullPath);
-              
-              if (stat.isDirectory()) {
-                // Buscar recursivamente
-                const result = searchForZip(fullPath);
-                if (result) return result;
-              } else if (file.startsWith(baseName) && file.endsWith('.zip')) {
-                // Encontrado: baseName.vX.Y.Z.zip
-                return fullPath;
-              }
-            }
-            return null;
-          };
+          const zipCandidates = manifestUpdater.findMatchingZipCandidates(releasesDir, baseName);
+          const preferredZip = manifestUpdater.selectPreferredZip(zipCandidates);
 
-          foundZip = searchForZip(releasesDir);
-
-          if (foundZip) {
+          if (preferredZip) {
             // Copiar el ZIP encontrado al directorio del package sin versión
             const targetPath = path.join(manifestDir, zipName);
             
             // Solo copiar si no existe o si el origen es más nuevo
             let shouldCopy = !fs.existsSync(targetPath);
             if (!shouldCopy) {
-              const sourceStats = fs.statSync(foundZip);
+              const sourceStats = fs.statSync(preferredZip.path);
               const targetStats = fs.statSync(targetPath);
               shouldCopy = sourceStats.mtimeMs > targetStats.mtimeMs;
             }
 
             if (shouldCopy) {
-              fs.copyFileSync(foundZip, targetPath);
-              this.logger.success(`    ✓ ${zipName} (from ${path.basename(foundZip)})`);
+              fs.copyFileSync(preferredZip.path, targetPath);
+              this.logger.success(`    ✓ ${zipName} (from ${path.basename(preferredZip.path)}; ${preferredZip.reason})`);
               processedCount++;
             } else {
               this.logger.debug(`    → ${zipName} (ya existe y es actual)`);
@@ -542,34 +385,38 @@ class PackageManager {
   /**
    * Actualiza automáticamente el manifest del package con las versiones de los ZIPs
    */
-  async updatePackageManifest(outputDir, extensionResults = []) {
+  async updatePackageManifest(outputDir, extensionResults = [], packageDirs = []) {
     try {
       const manifestUpdater = new ManifestUpdater(this.logger);
-      
-      // Buscar el manifest del package
-      const manifestPath = manifestUpdater.findPackageManifest(this.config.projectPath);
-      
-      if (!manifestPath) {
+
+      if (packageDirs.length === 0) {
         this.logger.warn('No se encontró manifest del package, omitiendo actualización automática');
         return;
       }
 
-      this.logger.section('Actualizando manifest del package');
-      this.logger.info(`Manifest: ${path.relative(this.config.projectPath, manifestPath)}`);
-      this.logger.info(`Releases: ${outputDir}`);
-
       const manifestEntries = manifestUpdater.buildManifestEntriesFromPackages(extensionResults);
-      if (manifestEntries.length > 0) {
-        const manifestContent = await manifestUpdater.readManifest(manifestPath);
-        const syncResult = manifestUpdater.syncPackageManifestEntries(manifestContent, manifestEntries);
-        if (!syncResult.success) {
-          this.logger.warn(`No se pudo sincronizar entradas del manifest: ${syncResult.message}`);
-        } else {
-          await manifestUpdater.writeManifest(manifestPath, syncResult.updatedXml);
-          this.logger.success(`✓ ${syncResult.message}`);
-        }
-      } else {
+      if (manifestEntries.length === 0) {
         this.logger.warn('No se generaron ZIPs de extensiones para sincronizar el manifest');
+      } else {
+        this.logger.section('Actualizando manifests de package');
+        this.logger.info(`Releases: ${outputDir}`);
+
+        for (const packageDir of packageDirs) {
+          const manifestPath = manifestUpdater.findPackageManifest(packageDir);
+          if (!manifestPath) {
+            this.logger.warn(`No se encontró manifest en ${path.relative(this.config.projectPath, packageDir)}`);
+            continue;
+          }
+          this.logger.info(`Manifest: ${path.relative(this.config.projectPath, manifestPath)}`);
+          const manifestContent = await manifestUpdater.readManifest(manifestPath);
+          const syncResult = manifestUpdater.syncPackageManifestEntries(manifestContent, manifestEntries);
+          if (!syncResult.success) {
+            this.logger.warn(`No se pudo sincronizar entradas del manifest: ${syncResult.message}`);
+          } else {
+            await manifestUpdater.writeManifest(manifestPath, syncResult.updatedXml);
+            this.logger.success(`✓ ${syncResult.message}`);
+          }
+        }
       }
       
       // Informar cuáles fueron los archivos generados
@@ -579,6 +426,15 @@ class PackageManager {
         zipFiles.forEach(zip => {
           this.logger.info(`  ✓ ${zip.info.filename}`);
         });
+      }
+
+      findExtensionZipPaths(outputDir) {
+        const extensionTypes = ['components', 'plugins', 'modules', 'templates', 'libraries'];
+        const zips = [];
+        for (const type of extensionTypes) {
+          zips.push(...this.findZipsRecursive(path.join(outputDir, type)));
+        }
+        return zips;
       }
 
     } catch (err) {

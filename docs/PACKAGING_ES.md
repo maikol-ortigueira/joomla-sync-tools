@@ -28,6 +28,8 @@ El sistema de empaquetado crea archivos ZIP instalables para extensiones Joomla 
 - 📂 **Salida organizada** - Separa ZIPs por tipo de extensión (components/, plugins/system/, etc.)
 - ✨ **Sincronización de fecha** - Actualiza la fecha de creación en el manifest automáticamente
 - 🔗 **Soporte multi-extensión** - Maneja componentes, módulos, plugins, plantillas, librerías y paquetes
+- 📌 **Selección determinista de ZIP** - Si hay múltiples ZIP candidatos, selecciona la versión semántica más alta (o usa fecha de modificación como fallback)
+- 📚 **Procesamiento multi-package** - Procesa todos los directorios de paquetes configurados en una sola ejecución
 
 ---
 
