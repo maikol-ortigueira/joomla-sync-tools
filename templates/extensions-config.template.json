@@ -50,5 +50,44 @@
   "packaging": {
     "outputDir": "releases",
     "useVersion": true
+  },
+  "variants": {
+    "free": {
+      "enabled": false,
+      "layers": [
+        {
+          "from": "src/shared",
+          "to": "src"
+        },
+        {
+          "from": "src/free",
+          "to": "src"
+        }
+      ],
+      "excludePatterns": [
+        "**/*.pro.php",
+        "src/pro/**"
+      ],
+      "releaseConfigFile": "packages/nombre-extension-free/release-config.json"
+    },
+    "pro": {
+      "enabled": false,
+      "layers": [
+        {
+          "from": "src/shared",
+          "to": "src"
+        },
+        {
+          "from": "src/free",
+          "to": "src"
+        },
+        {
+          "from": "src/pro",
+          "to": "src"
+        }
+      ],
+      "excludePatterns": [],
+      "releaseConfigFile": "packages/nombre-extension-pro/release-config.json"
+    }
   }
 }

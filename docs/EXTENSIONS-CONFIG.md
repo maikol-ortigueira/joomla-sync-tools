@@ -30,6 +30,7 @@ cp templates/.env.project-template .env
 - `ignorePatterns`: list (or comma string) of packaging/sync ignores.
 - `sync`: `autoSync`, `createBackups`, `backupDir`.
 - `packaging`: `outputDir`, `useVersion`.
+- `variants`: optional build variants (for example `free`/`pro`) with layers and variant-specific exclusions.
 
 ## Enabling extensions
 
@@ -62,6 +63,43 @@ Modules and templates are selected by context. Plugins are selected by group:
 ```
 
 An empty array explicitly disables that type.
+
+## Variants (optional)
+
+Use `variants` to declare staged builds from one repository (for example Free/Pro).
+
+```json
+{
+  "variants": {
+    "free": {
+      "enabled": true,
+      "layers": [
+        { "from": "src/shared", "to": "src" },
+        { "from": "src/free", "to": "src" }
+      ],
+      "excludePatterns": ["src/pro/**", "**/*.pro.php"],
+      "releaseConfigFile": "packages/example-free/release-config.json"
+    },
+    "pro": {
+      "enabled": true,
+      "layers": [
+        { "from": "src/shared", "to": "src" },
+        { "from": "src/free", "to": "src" },
+        { "from": "src/pro", "to": "src" }
+      ],
+      "excludePatterns": [],
+      "releaseConfigFile": "packages/example-pro/release-config.json"
+    }
+  }
+}
+```
+
+Rules:
+- Variant names must match `^[A-Za-z0-9][A-Za-z0-9_.-]*$`.
+- `layers[].from` is required and must be relative.
+- `layers[].to` is optional (defaults to `.`).
+- `releaseConfigFile` must be relative.
+- `enabled` defaults to `true` when omitted.
 
 ## `$schema`
 

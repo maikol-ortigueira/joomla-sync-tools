@@ -62,6 +62,9 @@
           "type": "boolean"
         }
       }
+    },
+    "variants": {
+      "$ref": "#/$defs/variants"
     }
   },
   "$defs": {
@@ -79,6 +82,61 @@
           "uniqueItems": true
         }
       ]
+    },
+    "layers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["from"],
+        "properties": {
+          "from": {
+            "type": "string",
+            "minLength": 1
+          },
+          "to": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "variant": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "layers": {
+          "$ref": "#/$defs/layers"
+        },
+        "excludePatterns": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
+        },
+        "releaseConfigFile": {
+          "type": "string"
+        }
+      }
+    },
+    "variants": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/variant"
+      }
     },
     "paths": {
       "type": "object",

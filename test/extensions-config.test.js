@@ -107,3 +107,57 @@ test('exposes release-config search roots from configured directories', () => {
     assert.ok(!roots.includes(path.join(workspace, 'joomla_extensions')));
   });
 });
+
+test('normalizes variants with defaults', () => {
+  withWorkspace((workspace) => {
+    fs.writeFileSync(path.join(workspace, 'extensions-config.json'), JSON.stringify({
+      variants: {
+        free: {
+          layers: [
+            { from: 'src/shared', to: 'src' },
+            { from: 'src/free' }
+          ],
+          excludePatterns: 'src/pro/**,*.pro.php',
+          releaseConfigFile: 'packages/example-free/release-config.json'
+        },
+        pro: {
+          enabled: true
+        }
+      }
+    }, null, 2));
+
+    const { config } = loadExtensionsConfig(workspace);
+    assert.equal(config.variants.free.enabled, true);
+    assert.deepEqual(config.variants.free.layers, [
+      { from: 'src/shared', to: 'src' },
+      { from: 'src/free', to: '.' }
+    ]);
+    assert.deepEqual(config.variants.free.excludePatterns, ['src/pro/**', '*.pro.php']);
+    assert.equal(config.variants.pro.enabled, true);
+    assert.deepEqual(config.variants.pro.layers, []);
+  });
+});
+
+test('rejects invalid variants definitions', () => {
+  withWorkspace((workspace) => {
+    const filePath = path.join(workspace, 'extensions-config.json');
+
+    fs.writeFileSync(filePath, JSON.stringify({
+      variants: {
+        free: {
+          layers: [{ to: 'src' }]
+        }
+      }
+    }));
+    assert.throws(() => loadExtensionsConfig(workspace), /layers\[0\]\.from is required/);
+
+    fs.writeFileSync(filePath, JSON.stringify({
+      variants: {
+        free: {
+          releaseConfigFile: '/abs/release-config.json'
+        }
+      }
+    }));
+    assert.throws(() => loadExtensionsConfig(workspace), /must be a relative path/);
+  });
+});

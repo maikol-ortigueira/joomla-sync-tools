@@ -148,3 +148,31 @@ test('resolves repository root when PROJECT_PATH points to extensionsRoot', () =
     assert.equal(config.projectConfig.projectName, 'example');
   });
 });
+
+test('exposes variants from extensions-config.json in project config', () => {
+  withWorkspace(({ workspace }) => {
+    fs.mkdirSync(path.join(workspace, 'joomla_extensions'), { recursive: true });
+    fs.writeFileSync(path.join(workspace, 'joomla_extensions', '.env'), `JOOMLA_ROOT=${process.env.JOOMLA_ROOT}\n`);
+    fs.writeFileSync(path.join(workspace, 'extensions-config.json'), JSON.stringify({
+      projectName: 'example',
+      extensionsRoot: 'joomla_extensions',
+      enabled: {
+        components: false,
+        modules: { site: [], admin: [] },
+        plugins: {},
+        templates: { site: [], admin: [] }
+      },
+      variants: {
+        free: {
+          layers: [{ from: 'src/shared', to: 'src' }],
+          releaseConfigFile: 'packages/example-free/release-config.json'
+        }
+      }
+    }, null, 2));
+    delete process.env.JOOMLA_ROOT;
+
+    const config = new ConfigLoader(workspace);
+    assert.ok(config.projectConfig.variants.free);
+    assert.deepEqual(config.projectConfig.variants.free.layers, [{ from: 'src/shared', to: 'src' }]);
+  });
+});
