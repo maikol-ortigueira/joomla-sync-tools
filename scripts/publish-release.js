@@ -3,30 +3,92 @@
 const fs = require('fs');
 const path = require('path');
 const GitHubPublisher = require('../lib/release/publishers/github');
+const GitLabPublisher = require('../lib/release/publishers/gitlab');
+const GiteaPublisher = require('../lib/release/publishers/gitea');
 const { findReleaseAssets } = require('../lib/release/release-assets');
 const { generateReleaseNotes } = require('../lib/release/release-notes');
 const { buildPublishedArtifacts, writePublishedArtifacts } = require('../lib/release/published-artifacts');
 
 function resolveContextFromEnv(env = process.env) {
-  const [owner = '', repo = ''] = (env.GITHUB_REPOSITORY || '').split('/');
+  const [owner = '', repo = ''] = (env.GITHUB_REPOSITORY || env.GITEA_REPOSITORY || '').split('/');
   const workspaceDir = env.GITHUB_WORKSPACE || process.cwd();
   const projectWorkspace = env.PROJECT_WORKSPACE || workspaceDir;
   const releaseDir = path.join(projectWorkspace, 'releases');
+  const giteaServer = env.GITEA_SERVER_URL || env.GITHUB_SERVER_URL || '';
+  const giteaApiBaseUrl = giteaServer ? `${giteaServer.replace(/\/+$/, '')}/api/v1` : '';
 
   return {
+    releaseProvider: detectReleaseProvider(env),
     owner,
     repo,
     token: env.GITHUB_TOKEN || '',
     ref: env.GITHUB_REF || '',
-    releaseDir
+    releaseDir,
+    github: {
+      owner,
+      repo,
+      token: env.GITHUB_TOKEN || '',
+      ref: env.GITHUB_REF || ''
+    },
+    gitlab: {
+      apiBaseUrl: env.CI_API_V4_URL || '',
+      projectId: env.CI_PROJECT_ID || '',
+      token: env.GITLAB_TOKEN || env.CI_JOB_TOKEN || '',
+      ref: env.CI_COMMIT_TAG || env.GITHUB_REF || '',
+      tokenType: env.GITLAB_TOKEN ? 'private' : 'job',
+      serverUrl: env.CI_SERVER_URL || ''
+    },
+    gitea: {
+      apiBaseUrl: giteaApiBaseUrl,
+      owner,
+      repo,
+      token: env.GITEA_TOKEN || '',
+      ref: env.GITEA_REF || env.GITHUB_REF || ''
+    }
   };
+}
+
+function detectReleaseProvider(env = process.env) {
+  const explicit = (env.RELEASE_PROVIDER || '').trim().toLowerCase();
+  if (explicit) {
+    return explicit;
+  }
+  if (env.GITLAB_CI === 'true') {
+    return 'gitlab';
+  }
+  if (env.GITEA_ACTIONS === 'true' || env.GITEA_SERVER_URL) {
+    return 'gitea';
+  }
+  return 'github';
+}
+
+function createPublisher(context) {
+  switch (context.releaseProvider) {
+    case 'github':
+      return {
+        provider: 'github',
+        publisher: new GitHubPublisher(context.github)
+      };
+    case 'gitlab':
+      return {
+        provider: 'gitlab',
+        publisher: new GitLabPublisher(context.gitlab)
+      };
+    case 'gitea':
+      return {
+        provider: 'gitea',
+        publisher: new GiteaPublisher(context.gitea)
+      };
+    default:
+      throw new Error(`RELEASE_PROVIDER no soportado: ${context.releaseProvider}`);
+  }
 }
 
 async function runPublishRelease({ env = process.env, logger = console } = {}) {
   logger.log('🚀 Iniciando publicación de release...\n');
 
   const context = resolveContextFromEnv(env);
-  const publisher = new GitHubPublisher(context);
+  const { provider, publisher } = createPublisher(context);
   const errors = publisher.validate();
 
   if (!fs.existsSync(context.releaseDir)) {
@@ -54,7 +116,7 @@ async function runPublishRelease({ env = process.env, logger = console } = {}) {
   const notes = generateReleaseNotes({ tag, assets });
   const { release, uploadedAssets } = await publisher.publish({ tag, notes, assets });
   const published = buildPublishedArtifacts({
-    provider: 'github',
+    provider,
     tag,
     release,
     uploadedAssets
@@ -79,5 +141,7 @@ if (require.main === module) {
 
 module.exports = {
   runPublishRelease,
-  resolveContextFromEnv
+  resolveContextFromEnv,
+  detectReleaseProvider,
+  createPublisher
 };
