@@ -454,6 +454,8 @@ test('registers using published-artifacts.json without GitHub API calls', async 
             relativePath: 'packages/pkg_example-extension.v1.2.3.zip',
             fileName: 'pkg_example-extension.v1.2.3.zip',
             size: 321,
+            id: 20,
+            digest: `sha256:${'b'.repeat(64)}`,
             downloadUrl: 'https://downloads.example.com/v1.2.3/pkg_example-extension.v1.2.3.zip'
           }
         ]
@@ -481,7 +483,8 @@ test('registers using published-artifacts.json without GitHub API calls', async 
       'https://downloads.example.com/v1.2.3/pkg_example-extension.v1.2.3.zip'
     );
     assert.equal(payload.lengthBytes, 321);
-    assert.ok(payload.assetId > 0);
+    assert.equal(payload.assetId, 20);
+    assert.equal(payload.sha256, 'b'.repeat(64));
     assert.match(
       requests[0].options.headers['Idempotency-Key'],
       /^example-extension-v1\.2\.3-\d+-payload-[a-f0-9]{12}$/
@@ -516,6 +519,64 @@ test('selects a component from published-artifacts.json', () => {
 
     const artifact = registrar.getPublishedArtifact('0.6.0-dev.01');
     assert.equal(artifact.fileName, 'com_abrcrm.v0.6.0-dev.01.zip');
+  } finally {
+    fs.rmSync(workspace, { recursive: true });
+  }
+});
+
+test('recovers digest from GitHub for an older published artifacts map', async () => {
+  const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'published-github-fallback-'));
+  try {
+    const releasesDir = path.join(workspace, 'releases');
+    fs.mkdirSync(releasesDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(releasesDir, 'published-artifacts.json'),
+      JSON.stringify({
+        provider: 'github',
+        tag: 'v0.6.0-dev.01',
+        artifacts: [{
+          relativePath: 'components/com_abrcrm.v0.6.0-dev.01.zip',
+          fileName: 'com_abrcrm.v0.6.0-dev.01.zip',
+          downloadUrl: 'https://github.com/example/abrcrm/releases/download/v0.6.0-dev.01/com_abrcrm.v0.6.0-dev.01.zip'
+        }]
+      }, null, 2)
+    );
+
+    let payload;
+    const registrar = new UpdateReleaseRegistrar({
+      PROJECT_WORKSPACE: workspace,
+      UPDATES_SERVER_URL: 'https://updates.example.com',
+      UPDATES_SERVER_API_TOKEN: 'service-token',
+      UPDATES_EXTENSION_SLUG: 'abrcrm',
+      UPDATES_EXTENSION_TYPE: 'component',
+      GITHUB_REPOSITORY: 'example/abrcrm',
+      GITHUB_TOKEN: 'github-token',
+      GITHUB_REF: 'refs/tags/v0.6.0-dev.01'
+    }, async (url, options = {}) => {
+      if (url.includes('api.github.com')) {
+        return jsonResponse({
+          body: 'Release notes',
+          published_at: '2030-01-01T00:00:00Z',
+          assets: [{
+            id: 42,
+            name: 'com_abrcrm.v0.6.0-dev.01.zip',
+            size: 1234,
+            digest: `sha256:${'c'.repeat(64)}`,
+            url: 'https://api.github.com/repos/example/abrcrm/releases/assets/42'
+          }]
+        });
+      }
+      payload = JSON.parse(options.body);
+      return jsonResponse({ extension: 'abrcrm', version: '0.6.0-dev.01' }, 201);
+    });
+
+    await registrar.registerRelease();
+    assert.equal(payload.assetId, 42);
+    assert.equal(payload.sha256, 'c'.repeat(64));
+    assert.equal(
+      payload.assetDownloadUrl,
+      'https://api.github.com/repos/example/abrcrm/releases/assets/42'
+    );
   } finally {
     fs.rmSync(workspace, { recursive: true });
   }

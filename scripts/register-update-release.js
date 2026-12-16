@@ -249,7 +249,10 @@ class UpdateReleaseRegistrar {
     if (!match.downloadUrl) {
       throw new Error(`Published artifact ${expectedName} is missing downloadUrl`);
     }
-    return match;
+    return {
+      ...match,
+      provider: published.provider || null
+    };
   }
 
   expectedAssetName(version = this.getVersion()) {
@@ -304,12 +307,26 @@ class UpdateReleaseRegistrar {
         published_at: publishedArtifact.publishedAt || new Date().toISOString()
       };
       asset = {
-        id: this.syntheticAssetId(`${publishedArtifact.downloadUrl}|${publishedArtifact.fileName}`),
+        id: Number.isSafeInteger(Number(publishedArtifact.id)) && Number(publishedArtifact.id) > 0
+          ? Number(publishedArtifact.id)
+          : this.syntheticAssetId(`${publishedArtifact.downloadUrl}|${publishedArtifact.fileName}`),
         name: publishedArtifact.fileName,
         size: publishedArtifact.size || null,
-        digest: null,
+        digest: publishedArtifact.digest || null,
         externalUrl: publishedArtifact.downloadUrl
       };
+      if (publishedArtifact.provider === 'github'
+        && (!asset.digest || !publishedArtifact.id)
+        && this.repository
+        && this.githubToken) {
+        const githubRelease = await this.getRelease();
+        const githubAsset = this.selectAsset(githubRelease);
+        release = githubRelease;
+        asset.id = githubAsset.id;
+        asset.size = githubAsset.size || asset.size;
+        asset.digest = githubAsset.digest || asset.digest;
+        asset.externalUrl = githubAsset.url || asset.externalUrl;
+      }
       console.log(`Using published artifacts map: ${this.publishedArtifactsFile}`);
       console.log(`   Asset URL: ${publishedArtifact.downloadUrl}`);
     } else {

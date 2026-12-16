@@ -17,6 +17,8 @@ test('builds and writes published artifacts map', () => {
       {
         local: { name: 'components/com_demo.v1.0.0.zip', size: 10 },
         remote: {
+          id: 10,
+          digest: `sha256:${'a'.repeat(64)}`,
           url: 'https://api.github.com/repos/example/demo/releases/assets/10',
           browser_download_url: 'https://example.test/com_demo.v1.0.0.zip'
         }
@@ -30,6 +32,8 @@ test('builds and writes published artifacts map', () => {
     data.artifacts[0].downloadUrl,
     'https://api.github.com/repos/example/demo/releases/assets/10'
   );
+  assert.equal(data.artifacts[0].id, 10);
+  assert.equal(data.artifacts[0].digest, `sha256:${'a'.repeat(64)}`);
 
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'published-artifacts-'));
   try {
