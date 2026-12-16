@@ -116,6 +116,22 @@ test('selects a package whose original directory became a name prefix', () => {
   }).id, 20);
 });
 
+test('selects a component asset when extensionType is component', () => {
+  const registrar = new UpdateReleaseRegistrar({
+    GITHUB_REF: 'refs/tags/v0.6.0-dev.01',
+    UPDATES_EXTENSION_SLUG: 'abrcrm',
+    UPDATES_EXTENSION_TYPE: 'component'
+  }, async () => {});
+
+  assert.equal(registrar.expectedAssetName(), 'com_abrcrm.v0.6.0-dev.01.zip');
+  assert.equal(registrar.selectAsset({
+    assets: [
+      { id: 10, name: 'pkg_abrcrm.v0.6.0-dev.01.zip' },
+      { id: 20, name: 'components/com_abrcrm.v0.6.0-dev.01.zip' }
+    ]
+  }).id, 20);
+});
+
 test('uses configured Joomla versions or the default', () => {
   const configured = new UpdateReleaseRegistrar({
     JOOMLA_UPDATE_VERSIONS: '4, 5'
@@ -470,6 +486,36 @@ test('registers using published-artifacts.json without GitHub API calls', async 
       requests[0].options.headers['Idempotency-Key'],
       /^example-extension-v1\.2\.3-\d+-payload-[a-f0-9]{12}$/
     );
+  } finally {
+    fs.rmSync(workspace, { recursive: true });
+  }
+});
+
+test('selects a component from published-artifacts.json', () => {
+  const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'published-component-artifacts-'));
+  try {
+    const releasesDir = path.join(workspace, 'releases');
+    fs.mkdirSync(releasesDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(releasesDir, 'published-artifacts.json'),
+      JSON.stringify({
+        artifacts: [{
+          relativePath: 'components/com_abrcrm.v0.6.0-dev.01.zip',
+          fileName: 'com_abrcrm.v0.6.0-dev.01.zip',
+          downloadUrl: 'https://github.com/example/abrcrm/releases/download/v0.6.0-dev.01/com_abrcrm.v0.6.0-dev.01.zip'
+        }]
+      }, null, 2)
+    );
+
+    const registrar = new UpdateReleaseRegistrar({
+      PROJECT_WORKSPACE: workspace,
+      GITHUB_REF: 'refs/tags/v0.6.0-dev.01',
+      UPDATES_EXTENSION_SLUG: 'abrcrm',
+      UPDATES_EXTENSION_TYPE: 'component'
+    }, async () => {});
+
+    const artifact = registrar.getPublishedArtifact('0.6.0-dev.01');
+    assert.equal(artifact.fileName, 'com_abrcrm.v0.6.0-dev.01.zip');
   } finally {
     fs.rmSync(workspace, { recursive: true });
   }

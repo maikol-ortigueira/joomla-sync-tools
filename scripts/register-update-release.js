@@ -186,13 +186,10 @@ class UpdateReleaseRegistrar {
   selectAsset(release) {
     const assets = release.assets || [];
     const version = this.getVersion();
-    const expectedName = `pkg_${this.extensionSlug}.v${version}.zip`;
+    const expectedName = this.expectedAssetName(version);
     const versionedPackages = assets.filter((asset) => {
       const filename = asset.name.split('/').pop();
-      return filename === expectedName
-        || filename.endsWith(`.${expectedName}`)
-        || filename.endsWith(`_${expectedName}`)
-        || filename.endsWith(`-${expectedName}`);
+      return this.matchesExpectedAsset(filename, version, expectedName);
     });
     if (versionedPackages.length !== 1) {
       throw new Error(
@@ -235,11 +232,12 @@ class UpdateReleaseRegistrar {
     if (!published) {
       return null;
     }
-    const expectedName = `pkg_${this.extensionSlug}.v${version}.zip`;
+    const expectedName = this.expectedAssetName(version);
     const matches = published.artifacts.filter((artifact) => {
       const fileName = (artifact.fileName || '').split('/').pop();
       const relativePath = (artifact.relativePath || '').split('/').pop();
-      return fileName === expectedName || relativePath === expectedName;
+      return this.matchesExpectedAsset(fileName, version, expectedName)
+        || this.matchesExpectedAsset(relativePath, version, expectedName);
     });
     if (matches.length === 0) {
       return null;
@@ -252,6 +250,38 @@ class UpdateReleaseRegistrar {
       throw new Error(`Published artifact ${expectedName} is missing downloadUrl`);
     }
     return match;
+  }
+
+  expectedAssetName(version = this.getVersion()) {
+    const prefixes = {
+      component: 'com_',
+      module: 'mod_',
+      package: 'pkg_',
+      template: 'tpl_',
+      library: 'lib_'
+    };
+    const prefix = prefixes[this.extensionType] || '';
+    const displayName = this.extensionType === 'plugin'
+      ? `plg_<group>_${this.extensionSlug}`
+      : `${prefix}${this.extensionSlug}`;
+    return `${displayName}.v${version}.zip`;
+  }
+
+  matchesExpectedAsset(filename, version, expectedName = this.expectedAssetName(version)) {
+    if (!filename) {
+      return false;
+    }
+    if (this.extensionType === 'plugin') {
+      const escapedSlug = escapeRegExp(this.extensionSlug);
+      const escapedVersion = escapeRegExp(version);
+      return new RegExp(
+        `^(?:.*[._-])?plg_[a-z0-9_.-]+_${escapedSlug}\\.v${escapedVersion}\\.zip$`
+      ).test(filename);
+    }
+    return filename === expectedName
+      || filename.endsWith(`.${expectedName}`)
+      || filename.endsWith(`_${expectedName}`)
+      || filename.endsWith(`-${expectedName}`);
   }
 
   syntheticAssetId(input) {
@@ -450,6 +480,10 @@ class UpdateReleaseRegistrar {
     console.log(`Registered ${registered.extension} ${registered.version} using asset ${asset.name}`);
     console.log(`Verified update feed: ${feedUrl}`);
   }
+}
+
+function escapeRegExp(value) {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 if (require.main === module) {
