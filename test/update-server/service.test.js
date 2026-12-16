@@ -414,3 +414,41 @@ test('download does not use provider headers for non-matching external asset hos
   );
   assert.equal(fetchOptions, undefined);
 });
+
+test('download authenticates GitHub external asset URLs with GitHub credentials', async () => {
+  const release = {
+    id: 'release-id',
+    version: '1.2.0',
+    asset_name: 'com_example.v1.2.0.zip',
+    asset_download_url: 'https://api.github.com/repos/example/repository/releases/assets/20',
+    published: true,
+    withdrawn_at: null
+  };
+  let downloadUrl;
+  const service = new UpdateService({
+    config,
+    store: {
+      getExtension: async () => ({ ...extension, requires_license: false }),
+      getRelease: async () => release
+    },
+    githubClient: {
+      isGitHubAssetUrl: (url) => url.startsWith('https://api.github.com/'),
+      canAuthenticate: () => true,
+      downloadUrl: async (url) => {
+        downloadUrl = url;
+        return new Response('zip-data', { status: 200 });
+      }
+    }
+  });
+  service.fetch = async () => {
+    throw new Error('unauthenticated fetch should not be used');
+  };
+
+  await service.download(
+    extension.slug,
+    release.version,
+    release.asset_name,
+    ''
+  );
+  assert.equal(downloadUrl, release.asset_download_url);
+});

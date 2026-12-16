@@ -16,13 +16,20 @@ test('builds and writes published artifacts map', () => {
     uploadedAssets: [
       {
         local: { name: 'components/com_demo.v1.0.0.zip', size: 10 },
-        remote: { browser_download_url: 'https://example.test/com_demo.v1.0.0.zip' }
+        remote: {
+          url: 'https://api.github.com/repos/example/demo/releases/assets/10',
+          browser_download_url: 'https://example.test/com_demo.v1.0.0.zip'
+        }
       }
     ]
   });
 
   assert.equal(data.provider, 'github');
   assert.equal(data.artifacts[0].relativePath, 'components/com_demo.v1.0.0.zip');
+  assert.equal(
+    data.artifacts[0].downloadUrl,
+    'https://api.github.com/repos/example/demo/releases/assets/10'
+  );
 
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'published-artifacts-'));
   try {
