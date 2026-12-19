@@ -38,6 +38,7 @@ The loader rejects sensitive-looking key names inside `release-config.json`.
     "extensionType": "package"
   },
   "release": {
+    "version": "1.2.3",
     "joomlaVersions": ["4", "5", "6"],
     "phpMinimum": "8.1",
     "includeDescription": true,
@@ -59,6 +60,17 @@ the GitHub release body as `<description>` in `updates.xml`. Set it to `false`
 to omit that XML tag.
 
 ## Resolution order
+
+The effective release version is resolved in this order:
+
+1. A hardcoded `<version>x.x.x</version>` in the extension manifest
+2. `release.version` in `release-config.json`
+3. The Git tag used to create the release
+4. `version` in `extensions-config.json`
+
+If the manifest uses `{version}` or has no usable version, the registrar and
+packager continue to the next source. The resolved version is used for the
+ZIP filename, manifest wildcard replacement, and update-server release.
 
 For each value used by `register-update-release.js`:
 

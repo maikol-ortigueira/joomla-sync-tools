@@ -10,6 +10,7 @@ const {
 } = require('../lib/update-server/changelog');
 const { loadReleaseConfig } = require('../lib/update-server/release-config');
 const { loadExtensionsConfig } = require('../lib/extensions-config');
+const { resolveReleaseVersion } = require('../lib/release-version');
 
 class UpdateReleaseRegistrar {
   constructor(env = process.env, fetchImpl = fetch) {
@@ -79,6 +80,15 @@ class UpdateReleaseRegistrar {
       localEnv.UPDATE_INCLUDE_DESCRIPTION,
       this.releaseConfigValue('release.includeDescription')
     );
+    this.resolvedVersion = resolveReleaseVersion({
+      manifestPath: this.resolveManifestPath(),
+      releaseConfigFile: this.releaseConfig && this.releaseConfig.filePath
+        ? this.releaseConfig.filePath
+        : '',
+      releaseConfigVersion: this.releaseConfigValue('release.version'),
+      workspace: this.projectWorkspace,
+      ref: env.GITHUB_REF || localEnv.GITHUB_REF || ''
+    });
     this.publishedArtifactsFile = this.resolvePublishedArtifactsFile(
       env.PUBLISHED_ARTIFACTS_FILE || localEnv.PUBLISHED_ARTIFACTS_FILE || ''
     );
@@ -141,7 +151,33 @@ class UpdateReleaseRegistrar {
     return this.ref.replace('refs/tags/', '');
   }
 
+  resolveManifestPath() {
+    if (!this.releaseConfig || !this.releaseConfig.filePath) {
+      return null;
+    }
+    const extensionDir = path.dirname(this.releaseConfig.filePath);
+    if (!fs.existsSync(extensionDir)) {
+      return null;
+    }
+    const manifestNames = [
+      `${path.basename(extensionDir)}.xml`,
+      'manifest.xml',
+      'package.xml'
+    ];
+    for (const name of manifestNames) {
+      const candidate = path.join(extensionDir, name);
+      if (fs.existsSync(candidate)) {
+        return candidate;
+      }
+    }
+    const xmlFile = fs.readdirSync(extensionDir).find((name) => name.endsWith('.xml'));
+    return xmlFile ? path.join(extensionDir, xmlFile) : null;
+  }
+
   getVersion() {
+    if (this.resolvedVersion) {
+      return this.resolvedVersion;
+    }
     const version = this.getTagName().replace(/^v/, '');
     if (!/^\d+(?:\.\d+){1,3}(?:[-+][0-9A-Za-z.-]+)?$/.test(version)) {
       throw new Error(`Tag does not contain a supported version: ${this.getTagName()}`);
@@ -264,9 +300,12 @@ class UpdateReleaseRegistrar {
       library: 'lib_'
     };
     const prefix = prefixes[this.extensionType] || '';
+    const cleanSlug = prefix && this.extensionSlug.startsWith(prefix)
+      ? this.extensionSlug.slice(prefix.length)
+      : this.extensionSlug;
     const displayName = this.extensionType === 'plugin'
       ? `plg_<group>_${this.extensionSlug}`
-      : `${prefix}${this.extensionSlug}`;
+      : `${prefix}${cleanSlug}`;
     return `${displayName}.v${version}.zip`;
   }
 

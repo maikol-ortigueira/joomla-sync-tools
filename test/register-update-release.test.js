@@ -116,6 +116,79 @@ test('selects a package whose original directory became a name prefix', () => {
   }).id, 20);
 });
 
+test('resolves release version from manifest before release config and tag', () => {
+  const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'release-version-'));
+  try {
+    const extensionDir = path.join(workspace, 'modules', 'site', 'mod_example');
+    fs.mkdirSync(extensionDir, { recursive: true });
+    fs.writeFileSync(path.join(extensionDir, 'mod_example.xml'), [
+      '<extension type="module">',
+      '<version>0.1.0-dev.01</version>',
+      '</extension>'
+    ].join(''));
+    fs.writeFileSync(path.join(extensionDir, 'release-config.json'), JSON.stringify({
+      updateServer: {
+        url: 'https://updates.example.com',
+        extensionSlug: 'example',
+        extensionType: 'module'
+      },
+      release: { version: '0.2.0' }
+    }));
+
+    const registrar = new UpdateReleaseRegistrar({
+      PROJECT_WORKSPACE: workspace,
+      UPDATES_CONFIG_FILE: 'modules/site/mod_example/release-config.json',
+      GITHUB_REF: 'refs/tags/v0.6.0-dev.04'
+    }, async () => {});
+
+    assert.equal(registrar.getVersion(), '0.1.0-dev.01');
+    assert.equal(registrar.expectedAssetName(), 'mod_example.v0.1.0-dev.01.zip');
+  } finally {
+    fs.rmSync(workspace, { recursive: true });
+  }
+});
+
+test('uses release-config version when manifest has a wildcard', () => {
+  const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'release-version-'));
+  try {
+    const extensionDir = path.join(workspace, 'components', 'com_example');
+    fs.mkdirSync(extensionDir, { recursive: true });
+    fs.writeFileSync(path.join(extensionDir, 'com_example.xml'), [
+      '<extension type="component">',
+      '<version>{version}</version>',
+      '</extension>'
+    ].join(''));
+    fs.writeFileSync(path.join(extensionDir, 'release-config.json'), JSON.stringify({
+      updateServer: {
+        url: 'https://updates.example.com',
+        extensionSlug: 'example',
+        extensionType: 'component'
+      },
+      release: { version: '0.2.0' }
+    }));
+
+    const registrar = new UpdateReleaseRegistrar({
+      PROJECT_WORKSPACE: workspace,
+      UPDATES_CONFIG_FILE: 'components/com_example/release-config.json',
+      GITHUB_REF: 'refs/tags/v0.6.0-dev.04'
+    }, async () => {});
+
+    assert.equal(registrar.getVersion(), '0.2.0');
+  } finally {
+    fs.rmSync(workspace, { recursive: true });
+  }
+});
+
+test('does not duplicate a module prefix in the asset name', () => {
+  const registrar = new UpdateReleaseRegistrar({
+    GITHUB_REF: 'refs/tags/v0.6.0-dev.04',
+    UPDATES_EXTENSION_SLUG: 'mod_abrcrm_lead',
+    UPDATES_EXTENSION_TYPE: 'module'
+  }, async () => {});
+
+  assert.equal(registrar.expectedAssetName(), 'mod_abrcrm_lead.v0.6.0-dev.04.zip');
+});
+
 test('selects a component asset when extensionType is component', () => {
   const registrar = new UpdateReleaseRegistrar({
     GITHUB_REF: 'refs/tags/v0.6.0-dev.01',
