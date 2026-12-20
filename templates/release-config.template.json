@@ -1,0 +1,18 @@
+{
+  "$schema": "https://raw.githubusercontent.com/maikol-ortigueira/joomla-sync-tools/main/schemas/release-config.schema.json",
+  "updateServer": {
+    "url": "https://updates.example.com",
+    "extensionSlug": "example-extension",
+    "extensionType": "package"
+  },
+  "release": {
+    "version": "1.2.3",
+    "joomlaVersions": ["4", "5", "6"],
+    "phpMinimum": "8.1",
+    "includeDescription": true,
+    "infoUrl": {
+      "template": "https://github.com/acme/example/releases/tag/{tag}",
+      "title": "Release notes {version}"
+    }
+  }
+}

@@ -59,6 +59,7 @@ Copy the templates to your Joomla project:
 ```bash
 cp /path/to/joomla-sync-tools/templates/.env.project-template /your/project/.env
 cp /path/to/joomla-sync-tools/templates/extensions-config.template.json /your/project/extensions-config.json
+cp /path/to/joomla-sync-tools/templates/release-config.template.json /your/project/packages/your_package/release-config.json
 ```
 
 Edit `.env` with only your local Joomla root:

@@ -18,6 +18,12 @@ plugins/system/example/release-config.json
 Move public settings out of repository variables while keeping secrets in GitHub
 Secrets.
 
+## Quick start
+
+```bash
+cp templates/release-config.template.json packages/mi_package/release-config.json
+```
+
 ## Secrets policy
 
 Keep these in GitHub Secrets only:
@@ -32,6 +38,7 @@ The loader rejects sensitive-looking key names inside `release-config.json`.
 
 ```json
 {
+  "$schema": "https://raw.githubusercontent.com/maikol-ortigueira/joomla-sync-tools/main/schemas/release-config.schema.json",
   "updateServer": {
     "url": "https://updates.example.com",
     "extensionSlug": "example-extension",
@@ -49,6 +56,8 @@ The loader rejects sensitive-looking key names inside `release-config.json`.
   }
 }
 ```
+
+`$schema` enables editor diagnostics and autocompletion for `release-config.json`.
 
 Supported placeholders:
 

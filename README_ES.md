@@ -59,6 +59,7 @@ Copiar las plantillas a tu proyecto Joomla:
 ```bash
 cp /ruta/a/joomla-sync-tools/templates/.env.project-template /tu/proyecto/.env
 cp /ruta/a/joomla-sync-tools/templates/extensions-config.template.json /tu/proyecto/extensions-config.json
+cp /ruta/a/joomla-sync-tools/templates/release-config.template.json /tu/proyecto/packages/tu_paquete/release-config.json
 ```
 
 Editar `.env` solo con tu ruta local de Joomla:
