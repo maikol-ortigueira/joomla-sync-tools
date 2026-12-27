@@ -3,6 +3,7 @@
   "updateServer": {
     "url": "https://updates.example.com",
     "extensionSlug": "example-extension",
+    "extensionElement": "pkg_example",
     "extensionType": "package"
   },
   "release": {

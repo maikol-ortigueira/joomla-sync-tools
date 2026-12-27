@@ -21,6 +21,11 @@
           "type": "string",
           "pattern": "^[a-z0-9][a-z0-9_.-]*$"
         },
+        "extensionElement": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_.-]*$",
+          "description": "Joomla element registered on the update server (for example pkg_example or plg_system_example)"
+        },
         "extensionType": {
           "type": "string",
           "enum": [

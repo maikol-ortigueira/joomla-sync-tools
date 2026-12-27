@@ -29,7 +29,11 @@ class UpdateReleaseRegistrar {
     this.releaseConfig = loadReleaseConfig({
       workspace: this.projectWorkspace,
       override: this.configFileOverride,
-      extensionSlug: env.UPDATES_EXTENSION_SLUG || localEnv.UPDATES_EXTENSION_SLUG || '',
+      extensionSlug: env.UPDATES_EXTENSION_SLUG
+        || localEnv.UPDATES_EXTENSION_SLUG
+        || env.UPDATES_EXTENSION_ELEMENT
+        || localEnv.UPDATES_EXTENSION_ELEMENT
+        || '',
       extensionType: env.UPDATES_EXTENSION_TYPE || localEnv.UPDATES_EXTENSION_TYPE || 'package'
     });
 
@@ -44,6 +48,12 @@ class UpdateReleaseRegistrar {
       env.UPDATES_EXTENSION_SLUG
       || localEnv.UPDATES_EXTENSION_SLUG
       || this.releaseConfigValue('updateServer.extensionSlug')
+      || ''
+    );
+    this.extensionElement = (
+      env.UPDATES_EXTENSION_ELEMENT
+      || localEnv.UPDATES_EXTENSION_ELEMENT
+      || this.releaseConfigValue('updateServer.extensionElement')
       || ''
     );
     this.extensionType = (
@@ -292,6 +302,13 @@ class UpdateReleaseRegistrar {
   }
 
   expectedAssetName(version = this.getVersion()) {
+    return `${this.resolveAssetElement()}.v${version}.zip`;
+  }
+
+  resolveAssetElement() {
+    if (this.extensionElement) {
+      return this.extensionElement;
+    }
     const prefixes = {
       component: 'com_',
       module: 'mod_',
@@ -303,27 +320,33 @@ class UpdateReleaseRegistrar {
     const cleanSlug = prefix && this.extensionSlug.startsWith(prefix)
       ? this.extensionSlug.slice(prefix.length)
       : this.extensionSlug;
-    const displayName = this.extensionType === 'plugin'
+    return this.extensionType === 'plugin'
       ? `plg_<group>_${this.extensionSlug}`
       : `${prefix}${cleanSlug}`;
-    return `${displayName}.v${version}.zip`;
   }
 
   matchesExpectedAsset(filename, version, expectedName = this.expectedAssetName(version)) {
     if (!filename) {
       return false;
     }
+    const matchesSuffix = filename === expectedName
+      || filename.endsWith(`.${expectedName}`)
+      || filename.endsWith(`_${expectedName}`)
+      || filename.endsWith(`-${expectedName}`);
+    if (matchesSuffix) {
+      return true;
+    }
     if (this.extensionType === 'plugin') {
-      const escapedSlug = escapeRegExp(this.extensionSlug);
+      if (this.extensionElement && this.extensionElement.startsWith('plg_')) {
+        return false;
+      }
+      const escapedSlug = escapeRegExp(this.extensionElement || this.extensionSlug);
       const escapedVersion = escapeRegExp(version);
       return new RegExp(
         `^(?:.*[._-])?plg_[a-z0-9_.-]+_${escapedSlug}\\.v${escapedVersion}\\.zip$`
       ).test(filename);
     }
-    return filename === expectedName
-      || filename.endsWith(`.${expectedName}`)
-      || filename.endsWith(`_${expectedName}`)
-      || filename.endsWith(`-${expectedName}`);
+    return false;
   }
 
   syntheticAssetId(input) {

@@ -42,6 +42,7 @@ The loader rejects sensitive-looking key names inside `release-config.json`.
   "updateServer": {
     "url": "https://updates.example.com",
     "extensionSlug": "example-extension",
+    "extensionElement": "pkg_example",
     "extensionType": "package"
   },
   "release": {
@@ -58,6 +59,14 @@ The loader rejects sensitive-looking key names inside `release-config.json`.
 ```
 
 `$schema` enables editor diagnostics and autocompletion for `release-config.json`.
+
+`updateServer.extensionSlug` is the extension `slug` registered on the update
+server and is used for the API endpoints and update feeds.
+`updateServer.extensionElement` is the Joomla `element` registered on the update
+server (for example `pkg_example`, `com_example`, or `plg_system_example`) and is
+used to derive the expected release ZIP filename. It can be overridden with the
+`UPDATES_EXTENSION_ELEMENT` environment variable. When omitted, the registrar
+falls back to `extensionSlug` for backward compatibility.
 
 Supported placeholders:
 

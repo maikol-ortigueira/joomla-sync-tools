@@ -26,6 +26,7 @@ test('loads extension release config from package folder', () => {
       updateServer: {
         url: 'https://updates.example.com/',
         extensionSlug: 'example-extension',
+        extensionElement: 'pkg_example',
         extensionType: 'package'
       },
       release: {
@@ -48,6 +49,7 @@ test('loads extension release config from package folder', () => {
 
     assert.equal(loaded.filePath, filePath);
     assert.equal(loaded.config.updateServer.url, 'https://updates.example.com');
+    assert.equal(loaded.config.updateServer.extensionElement, 'pkg_example');
     assert.equal(loaded.config.release.version, '1.2.3');
     assert.deepEqual(loaded.config.release.joomlaVersions, ['4', '5', '6']);
     assert.equal(loaded.config.release.includeDescription, false);

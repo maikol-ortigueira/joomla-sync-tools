@@ -265,6 +265,73 @@ test('rejects unsupported manual stability values', () => {
   assert.throws(() => registrar.resolveStability(), /Invalid UPDATE_STABILITY/);
 });
 
+test('uses extensionElement for the asset name and extensionSlug for API endpoints', async () => {
+  const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'release-element-workspace-'));
+  try {
+    const extensionDir = path.join(workspace, 'packages', 'example-extension');
+    fs.mkdirSync(extensionDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(extensionDir, 'release-config.json'),
+      JSON.stringify({
+        updateServer: {
+          url: 'https://updates.example.com',
+          extensionSlug: 'example-extension',
+          extensionElement: 'pkg_example',
+          extensionType: 'package'
+        }
+      }, null, 2)
+    );
+
+    const requests = [];
+    const registrar = new UpdateReleaseRegistrar({
+      UPDATES_SERVER_API_TOKEN: 'service-token',
+      GITHUB_REPOSITORY: 'example-owner/example-repository',
+      GITHUB_TOKEN: 'github-token',
+      GITHUB_REF: 'refs/tags/v1.2.3',
+      PROJECT_WORKSPACE: workspace
+    }, async (url, options = {}) => {
+      requests.push({ url, options });
+      if (url.includes('api.github.com')) {
+        return jsonResponse({
+          assets: [
+            { id: 10, name: 'pkg_example-extension.v1.2.3.zip' },
+            { id: 20, name: 'pkg_example.v1.2.3.zip' }
+          ]
+        });
+      }
+      return jsonResponse({ extension: 'example-extension', version: '1.2.3' }, 201);
+    });
+
+    assert.equal(registrar.extensionElement, 'pkg_example');
+    assert.equal(registrar.expectedAssetName(), 'pkg_example.v1.2.3.zip');
+    const result = await registrar.registerRelease();
+    assert.equal(result.asset.id, 20);
+    assert.equal(
+      requests[1].url,
+      'https://updates.example.com/api/v1/extensions/example-extension/releases'
+    );
+  } finally {
+    fs.rmSync(workspace, { recursive: true });
+  }
+});
+
+test('uses UPDATES_EXTENSION_ELEMENT to select plugin assets', () => {
+  const registrar = new UpdateReleaseRegistrar({
+    GITHUB_REF: 'refs/tags/v1.2.3',
+    UPDATES_EXTENSION_SLUG: 'example-plugin',
+    UPDATES_EXTENSION_ELEMENT: 'plg_system_example',
+    UPDATES_EXTENSION_TYPE: 'plugin'
+  }, async () => {});
+
+  assert.equal(registrar.expectedAssetName(), 'plg_system_example.v1.2.3.zip');
+  assert.equal(registrar.selectAsset({
+    assets: [
+      { id: 10, name: 'pkg_system_example.v1.2.3.zip' },
+      { id: 20, name: 'plg_system_example.v1.2.3.zip' }
+    ]
+  }).id, 20);
+});
+
 test('registers an extension-local changelog and changes idempotency with its content', async () => {
   const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'release-workspace-'));
   try {

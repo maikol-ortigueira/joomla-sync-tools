@@ -268,8 +268,13 @@ PROJECT_WORKSPACE
 
 The release creator uploads ZIPs using only their basename. The registrar reads
 non-sensitive metadata from each extension's `release-config.json` and derives
-the expected package name from `updateServer.extensionSlug` and the tag. For
-compatibility with existing releases, GitHub-renamed names such as
+the expected package name from `updateServer.extensionElement` and the tag. The
+extension `element` must match the one registered on the update server
+(`pkg_example`, `com_example`, `plg_system_example`, etc.).
+`updateServer.extensionSlug` is still used for API endpoints and update feeds.
+For compatibility with existing configurations, if `extensionElement` is not
+set the registrar derives the asset name from `extensionSlug` and
+`extensionType`. GitHub-renamed names such as
 `packages.pkg_example-extension.v1.2.3.zip` are also accepted.
 
 The registrar reads GitHub's `asset.digest`, converts `sha256:<hash>` into `sha256`, and sends it to the update server. The generated feed contains `<sha256>...</sha256>`, allowing Joomla to validate the downloaded ZIP and avoid the missing-checksum warning.
@@ -286,6 +291,7 @@ UPDATE_INFO_URL=https://updates.example.com/releases/{version}
 UPDATE_INFO_URL_TITLE=Release notes
 PROJECT_WORKSPACE=/path/to/joomla_extensions
 UPDATES_EXTENSION_TYPE=package
+UPDATES_EXTENSION_ELEMENT=pkg_example
 UPDATE_VARIANT=free
 UPDATES_CONFIG_FILE=packages/mi_package/release-config.json
 UPDATE_CHANGELOG_FILE=
